@@ -91,7 +91,7 @@ export function buildGoals(cfg, themeId) {
 // ---- 체험판 (코드 DEMO) 문제 ----
 export const DEMO_CONFIG = {
   code: 'DEMO',
-  title: '체험판 · 한옥마을 방탈출',
+  title: '체험판 · 한옥마을 설화록',
   story: 'seolhwa',
   puzzles: [
     { q: '3 × 4 + 5 의 값은?', type: 'number', answer: '17', hint: '곱셈을 먼저 계산해요. 3 × 4 = 12' },

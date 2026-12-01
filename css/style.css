@@ -376,7 +376,8 @@ body.modal-open .near-card, body.modal-open .hint { visibility: hidden; }
 /* ================= v2: 시작 화면 · 교과 퍼즐 · 순위표 ================= */
 .start {
   position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; padding: 16px; overflow: auto;
-  background: radial-gradient(ellipse at 50% 0%, #e7edf4 0%, #a9b6c6 55%, #5d6b7d 100%);
+  background: radial-gradient(circle at 82% 12%, rgba(255,244,205,.95) 0 22px, rgba(241,230,192,.18) 26px, rgba(241,230,192,0) 120px),
+    linear-gradient(180deg, #0f1830 0%, #1b2a4a 62%, #2b3d62 100%);
 }
 .start::before {
   content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .8;
@@ -502,3 +503,27 @@ body.preview-mode .preview-banner { display: block; position: fixed; top: 0; lef
 }
 .lobby-countdown.pop { animation: cdpop .8s ease-out; }
 @keyframes cdpop { 0% { transform: scale(1.6); opacity: 0; } 30% { transform: scale(1); opacity: 1; } 100% { transform: scale(.9); opacity: .9; } }
+
+
+/* ---------- 시작 화면: 달밤 한옥 ---------- */
+.start::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 100' preserveAspectRatio='xMidYMax slice'%3E%3Cpath d='M0 62 Q100 40 200 58 T400 54 V100 H0Z' fill='%2326365a'/%3E%3Cpath d='M30 66 Q55 70 75 58 L165 58 Q185 70 210 66 Q190 84 165 80 L75 80 Q50 84 30 66Z' fill='%230b1226'/%3E%3Crect x='56' y='80' width='128' height='14' fill='%230b1226'/%3E%3Crect x='76' y='84' width='16' height='10' fill='%23e8a84a'/%3E%3Crect x='112' y='84' width='16' height='10' fill='%23e8a84a'/%3E%3Crect x='148' y='84' width='16' height='10' fill='%23e8a84a'/%3E%3Ccircle cx='40' cy='84' r='4' fill='%23b8352c'/%3E%3Ccircle cx='200' cy='84' r='4' fill='%23b8352c'/%3E%3Cpath d='M0 94 Q100 86 200 93 T400 92 V100 H0Z' fill='%23dfe7f2'/%3E%3C/svg%3E") center bottom / 100% 100% no-repeat;
+}
+.start-card { z-index: 1; }
+.start-card::before {
+  content: ''; position: absolute; top: 0; left: 22px; right: 22px; height: 5px; border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, var(--green) 0 33.3%, var(--red) 33.3% 66.6%, var(--blue) 66.6% 100%);
+}
+.start-card .event-kicker { color: #9a6b1c; }
+.start-card .start-title { position: relative; display: inline-block; font-size: 32px; letter-spacing: .02em; margin-top: 6px; }
+.start-card .seal {
+  position: absolute; top: -4px; right: -38px; width: 28px; height: 28px; display: grid; place-items: center;
+  border-radius: 3px; background: var(--red); color: var(--paper); font-size: 17px; font-weight: 700; transform: rotate(6deg);
+}
+.start-hanja { margin: 0 0 8px; font-family: var(--serif); font-size: 13px; letter-spacing: .5em; color: #9a6b1c; }
+.start-card > .muted { line-height: 1.55; }
+#codeInput { text-align: center; }
+@media (prefers-reduced-motion: reduce) { .start::before { animation: none; } }
+@media (max-width: 480px) { .start-card .start-title { font-size: 28px; } .start-card .seal { right: -34px; } }

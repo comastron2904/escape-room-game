@@ -1,4 +1,4 @@
-// 한옥마을 방탈출 — 학생용 화면(UI)과 게임 진행
+// 한옥마을 설화록 — 학생용 화면(UI)과 게임 진행
 import { generateLook, drawCharacter, loadProfile, saveProfile } from './character.js';
 import { loadSave, saveState, clearSave, freshState, formatTime } from './game/state.js';
 import { createGame } from './game/logic.js';

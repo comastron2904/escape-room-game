@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>한옥마을 방탈출 · 3D</title>
+  <title>한옥마을 설화록 · 3D 방탈출</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,7 +27,7 @@
   <header class="hud-top">
     <div class="event">
       <p class="event-kicker" id="areaName">눈 내린 한옥마을</p>
-      <h1 id="gameTitle">한옥마을 방탈출</h1>
+      <h1 id="gameTitle">한옥마을 설화록</h1>
       <p class="event-sub">⏱ <span id="timer">00:00</span> · 👣 <span id="fragCount">0</span>/<span id="fragTotal">7</span> · 💡 <span id="hintCount">0</span></p>
     </div>
     <div class="hud-actions">
@@ -72,15 +72,16 @@
   <div id="start" class="start" hidden>
     <div class="start-card paper">
       <p class="event-kicker">3D 방탈출</p>
-      <h1 class="start-title">눈 내린 한옥마을</h1>
-      <p class="muted">선생님이 알려 준 구성 코드와 이름을 입력하세요.</p>
+      <h1 class="start-title">한옥마을 설화록<span class="seal" aria-hidden="true">雪</span></h1>
+      <p class="start-hanja" aria-hidden="true">雪 話 錄</p>
+      <p class="muted">눈 내린 마을에 전해 오는 이야기 속에서 일곱 자물쇠를 열고 탈출하세요.<br />선생님이 알려 준 구성 코드와 이름을 입력하세요.</p>
       <div class="avatar-stage" id="startStage"><canvas width="320" height="320"></canvas></div>
       <form id="startForm" autocomplete="off">
         <label class="fld"><span>구성 코드</span><input id="codeInput" maxlength="12" placeholder="예: K7P2QX" autocapitalize="characters" spellcheck="false" /></label>
         <label class="fld"><span>이름 (순위표에 표시)</span><input id="nameInput" maxlength="12" placeholder="최대 12자" /></label>
         <div class="row">
           <button id="rerollBtn" class="btn btn-ghost" type="button">🎲 캐릭터</button>
-          <button class="btn btn-gold" type="submit">시작하기</button>
+          <button class="btn btn-gold" type="submit">문 열고 들어가기</button>
         </div>
       </form>
       <div id="continueBox" class="continue" hidden>
@@ -96,7 +97,7 @@
   <div id="lobby" class="lobby-screen" hidden>
     <div class="lobby-card paper">
       <p class="event-kicker">대기실</p>
-      <h1 id="lobbyTitle" class="start-title">한옥마을 방탈출</h1>
+      <h1 id="lobbyTitle" class="start-title">한옥마을 설화록</h1>
       <p class="muted" id="lobbyStory"></p>
       <div class="lobby-wait">
         <div class="reel"></div>
