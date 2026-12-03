@@ -88,7 +88,7 @@ export const IMAGE_DATA_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]
 export const MAX_IMAGE_DATA = 600_000; // 압축 후 data URL 길이 한도
 
 // 교사 입력 검사 (편집 화면 · 서버 공통). 문제 있으면 오류 문장 배열
-export function validatePuzzles(puzzles, count = 7) {
+export function validatePuzzles(puzzles, count) {
   const errs = [];
   if (!Array.isArray(puzzles) || puzzles.length !== count) return [`문제는 ${count}개여야 합니다.`];
   puzzles.forEach((p, i) => {

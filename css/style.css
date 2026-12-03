@@ -237,7 +237,12 @@ body.touch .kbd-in { display: none; }
 @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
 
 /* 순서 누르기 */
-.seq-slots { display: flex; justify-content: center; gap: 8px; margin: 4px 0 14px; }
+.seq-slots { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; max-width: 560px; margin: 4px 0 14px; }
+/* 걸음이 많을 때 (11~15칸) 칸을 줄여 두 줄로 */
+.seq-slots.many { gap: 6px; max-width: 420px; }
+.seq-slots.many .seq-slot { width: 38px; height: 38px; font-size: 18px; }
+.seq-slots.many .seq-slot b { font-size: 17px; }
+.seq-slots.many .seq-slot i { font-size: 12px; }
 .seq-slot { width: 44px; height: 44px; border-radius: 10px; border: 2px dashed rgba(42,29,20,.3); display: grid; place-items: center; font-size: 22px; }
 .seq-slot.filled { border-style: solid; border-color: #b8893a; background: rgba(184, 137, 58, .12); }
 .seq-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-bottom: 14px; }
@@ -431,7 +436,7 @@ body.preview-mode .preview-banner { display: block; position: fixed; top: 0; lef
 .dir-btn.back { background: rgba(184,53,44,.15); color: var(--red); font-size: 20px; border-color: rgba(184,53,44,.4); }
 .frag-icon { font-size: 54px; }
 .frag-box { display: inline-flex; align-items: center; gap: 12px; padding: 10px 16px; margin: 6px 0 12px; border-radius: 12px; background: rgba(42,29,20,.07); font-family: var(--serif); font-weight: 700; font-size: 17px; }
-.frag-no { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--red); color: #fff; font-size: 22px; font-weight: 900; }
+.frag-no { min-width: 42px; height: 42px; padding: 0 6px; border-radius: 21px; display: grid; place-items: center; background: var(--red); color: #fff; font-size: 22px; font-weight: 900; }
 .frag-list { display: grid; gap: 4px; margin-bottom: 12px; max-height: 190px; overflow: auto; padding: 10px 12px; border-radius: 12px; background: rgba(42,29,20,.06); font-family: var(--serif); font-size: 14px; }
 .board-wrap { max-height: 50vh; overflow: auto; border-radius: 12px; border: 1px solid rgba(42,29,20,.15); }
 .board { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -527,3 +532,5 @@ body.preview-mode .preview-banner { display: block; position: fixed; top: 0; lef
 #codeInput { text-align: center; }
 @media (prefers-reduced-motion: reduce) { .start::before { animation: none; } }
 @media (max-width: 480px) { .start-card .start-title { font-size: 28px; } .start-card .seal { right: -34px; } }
+
+.frag-no.long { font-size: 17px; }

@@ -1014,3 +1014,275 @@ export function runeTexture() {
 export function floatingTalisman(i) {
   return mesh(new THREE.PlaneGeometry(0.28, 0.56), talismanMat(i % 2 ? '雷' : '勅令'), null, 0, 0, 0, { cast: false });
 }
+
+// =====================================================================
+// 테마별로 더한 마을 구성요소 (우물·정자·빨랫줄은 hanok.js 것을 씀)
+// =====================================================================
+// 소원 돌탑 (납작한 돌을 층층이, 맨 위 돌에 무늬)
+export function buildCairn(M, { layers = 7, seed = 3, mark = '願' } = {}) {
+  const g = new THREE.Group();
+  const r = rand(seed * 29 + 7);
+  const stoneMat = std({ color: 0x8a847a, roughness: 0.95, flatShading: true });
+  let y = 0;
+  for (let i = 0; i < layers; i++) {
+    const s = 0.62 - i * 0.065 + r() * 0.05;
+    const h = 0.16 + r() * 0.06;
+    const st = mesh(new THREE.DodecahedronGeometry(1, 0), stoneMat, g, (r() - 0.5) * 0.06, y + h / 2, (r() - 0.5) * 0.06);
+    st.scale.set(s, h / 1.6, s * (0.85 + r() * 0.2));
+    st.rotation.y = r() * PI;
+    y += h * 0.92;
+  }
+  const top = new THREE.Group();
+  top.position.set(0, y + 0.08, 0);
+  mesh(new THREE.DodecahedronGeometry(0.17, 0), stoneMat, top, 0, 0, 0).scale.y = 0.7;
+  const tex = textBoardTexture([mark], { w: 128, h: 128, bg: '#8a847a', fg: '#2a2420', border: null, size: 84, weight: 900 });
+  const face = mesh(new THREE.PlaneGeometry(0.16, 0.16), std({ map: tex, roughness: 0.9, transparent: true }), top, 0, 0.0, 0.135, { cast: false });
+  void face;
+  const sn = mesh(new THREE.SphereGeometry(0.16, 10, 6, 0, PI * 2, 0, PI / 2), M.snow, top, 0, 0.05, 0);
+  sn.scale.y = 0.35;
+  g.add(top);
+  // 둘레 작은 돌탑 둘
+  for (const [x, z, n] of [[-0.8, 0.25, 3], [0.75, 0.35, 4]]) {
+    let yy = 0;
+    for (let i = 0; i < n; i++) {
+      const s = 0.26 - i * 0.05;
+      const st = mesh(new THREE.DodecahedronGeometry(1, 0), stoneMat, g, x, yy + 0.06, z);
+      st.scale.set(s, 0.08, s);
+      yy += 0.11;
+    }
+  }
+  return { group: g, size: { w: 1.4, d: 1.2 }, top, height: y };
+}
+
+// 물레방아 (작은 방앗간 + 바퀴). 바퀴는 -z 쪽(개울)으로
+export function buildWaterMill(M) {
+  const g = new THREE.Group();
+  const W = 2.4, D = 2.0;
+  mesh(box(W + 0.3, 0.25, D + 0.3), M.granite, g, 0, 0.125, 0.2);
+  mesh(box(W, 1.7, D), M.plaster, g, 0, 1.1, 0.2);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(box(0.16, 1.8, 0.16), M.wood, g, sx * W / 2, 1.15, 0.2 + sz * D / 2);
+  mesh(box(0.9, 1.3, 0.06), M.woodDark, g, 0, 0.9, 0.2 + D / 2 + 0.03);
+  const r = buildRoof(M, W + 1.0, D + 1.0, 1.0, { kind: 'thatch', lift: 0.2 });
+  r.group.position.set(0, 2.0, 0.2);
+  g.add(r.group);
+  // 바퀴
+  const wheel = new THREE.Group();
+  wheel.position.set(W / 2 + 0.28, 1.0, -0.2);
+  const R = 1.05;
+  for (const sx of [-0.18, 0.18]) {
+    const rim = mesh(new THREE.TorusGeometry(R, 0.05, 6, 28), M.woodDark, wheel, sx, 0, 0);
+    rim.rotation.y = Q;
+  }
+  mesh(cyl(0.12, 0.12, 0.5, 10).rotateZ(Q), M.woodDark, wheel, 0, 0, 0);
+  const paddles = [];
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * PI * 2;
+    const spoke = mesh(box(0.05, R * 2, 0.05), M.wood, wheel, 0, 0, 0);
+    spoke.rotation.x = a;
+    const pd = mesh(box(0.42, 0.3, 0.05), M.woodLight, wheel, 0, Math.cos(a) * R, Math.sin(a) * R);
+    pd.rotation.x = -a;
+    paddles.push(pd);
+  }
+  // 바퀴 살 하나에 붙은 종이 (문제)
+  const paper = mesh(new THREE.PlaneGeometry(0.3, 0.22), std({ color: 0xf3ead2, roughness: 0.9, side: THREE.DoubleSide, emissive: 0xffd28a, emissiveIntensity: 0 }), paddles[0], 0.23, 0, 0.01, { cast: false });
+  paper.rotation.y = Q;
+  g.add(wheel);
+  // 물 대는 홈통
+  mesh(box(0.35, 0.12, 1.6), M.wood, g, W / 2 + 0.28, 2.15, -1.0);
+  for (const z of [-1.6, -0.6]) mesh(box(0.06, 2.1, 0.06), M.woodDark, g, W / 2 + 0.5, 1.05, z);
+  return { group: g, size: { w: W + 0.6, d: D + 0.4 }, wheel, paper };
+}
+
+// 허수아비 (삿갓 쓴)
+export function buildScarecrow(M) {
+  const g = new THREE.Group();
+  mesh(cyl(0.05, 0.06, 2.0, 7), M.woodDark, g, 0, 1.0, 0);
+  mesh(cyl(0.04, 0.04, 1.6, 6).rotateZ(Q), M.woodDark, g, 0, 1.45, 0);
+  const coat = std({ color: 0xd8cdb0, roughness: 1 });
+  const body = mesh(cyl(0.22, 0.34, 0.85, 10), coat, g, 0, 1.15, 0);
+  void body;
+  for (const sx of [-1, 1]) {
+    const sl = mesh(cyl(0.1, 0.13, 0.6, 8).rotateZ(Q), coat, g, sx * 0.45, 1.45, 0);
+    void sl;
+    const hand = mesh(new THREE.ConeGeometry(0.1, 0.22, 6).rotateZ(-sx * Q), M.thatch, g, sx * 0.83, 1.45, 0);
+    void hand;
+  }
+  mesh(new THREE.SphereGeometry(0.2, 12, 10), std({ color: 0xe8dcc0, roughness: 1 }), g, 0, 1.78, 0);
+  for (const sx of [-1, 1]) mesh(new THREE.SphereGeometry(0.025, 6, 4), M.coal, g, sx * 0.07, 1.82, 0.18);
+  const hat = new THREE.Group();
+  hat.position.set(0, 1.95, 0);
+  mesh(new THREE.ConeGeometry(0.48, 0.24, 18), M.rope, hat, 0, 0, 0);
+  const note = mesh(new THREE.PlaneGeometry(0.22, 0.16), std({ color: 0xf3ead2, roughness: 0.9, side: THREE.DoubleSide }), hat, 0, -0.13, 0.2, { cast: false });
+  note.rotation.x = -0.6;
+  g.add(hat);
+  mesh(cyl(0.2, 0.2, 0.04, 10), M.rope, g, 0, 1.58, 0);
+  return { group: g, size: { w: 0.7, d: 0.5 }, hat, note };
+}
+
+// 논 (벼 이삭 줄)
+export function buildRicePaddy(M, w = 4, d = 3) {
+  const g = new THREE.Group();
+  mesh(new THREE.PlaneGeometry(w, d).rotateX(-PI / 2), std({ color: 0x6a5434, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), g, 0, 0.01, 0, { cast: false });
+  const ear = std({ color: 0xd8b04a, roughness: 0.9, side: THREE.DoubleSide });
+  const stalkGeo = new THREE.PlaneGeometry(0.22, 0.55); stalkGeo.translate(0, 0.27, 0);
+  const r = rand(55);
+  for (let x = -w / 2 + 0.3; x < w / 2 - 0.1; x += 0.42) {
+    for (let z = -d / 2 + 0.3; z < d / 2 - 0.1; z += 0.36) {
+      for (let k = 0; k < 2; k++) {
+        const s = mesh(stalkGeo, ear, g, x + (r() - 0.5) * 0.1, 0, z + (r() - 0.5) * 0.1, { cast: false });
+        s.rotation.y = k * Q + r();
+        s.rotation.x = (r() - 0.5) * 0.3;
+      }
+    }
+  }
+  // 논두렁
+  for (const sz of [-1, 1]) mesh(box(w + 0.3, 0.14, 0.25), M.soil, g, 0, 0.07, sz * (d / 2 + 0.1));
+  for (const sx of [-1, 1]) mesh(box(0.25, 0.14, d + 0.3), M.soil, g, sx * (w / 2 + 0.1), 0.07, 0);
+  return { group: g, size: { w: w + 0.4, d: d + 0.4 } };
+}
+
+// 개울가 빨래터 (빨랫돌 · 방망이 · 함지박 · 빨래)
+export function buildLaundrySpot(M) {
+  const g = new THREE.Group();
+  const stoneMat = std({ color: 0x8a847a, roughness: 0.9, flatShading: true });
+  for (const [x, z, s] of [[-0.55, -0.2, 0.62], [0.55, -0.1, 0.55], [0, 0.45, 0.4]]) {
+    const st = mesh(new THREE.DodecahedronGeometry(1, 0), stoneMat, g, x, 0.12, z);
+    st.scale.set(s, 0.18, s * 0.8);
+  }
+  const paddle = new THREE.Group();
+  paddle.position.set(-0.5, 0.33, -0.2);
+  mesh(cyl(0.05, 0.06, 0.55, 8).rotateZ(Q), M.woodLight, paddle, 0, 0, 0);
+  mesh(cyl(0.025, 0.025, 0.22, 6).rotateZ(Q), M.woodDark, paddle, 0.36, 0, 0);
+  const note = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.1, 8, 1, true).rotateZ(Q), std({ color: 0xf3ead2, roughness: 0.9, side: THREE.DoubleSide }), paddle, 0.36, 0, 0, { cast: false });
+  void note;
+  g.add(paddle);
+  // 함지박 + 빨래
+  const tub = new THREE.Group();
+  tub.position.set(0.75, 0.0, 0.55);
+  mesh(cyl(0.38, 0.28, 0.24, 16, 1), M.woodLight, tub, 0, 0.12, 0);
+  const cloth = std({ color: 0xece6d8, roughness: 1 });
+  for (let i = 0; i < 3; i++) mesh(H_blob(0.17 + i * 0.03), cloth, tub, (i - 1) * 0.12, 0.25, (i % 2) * 0.08).scale.y = 0.5;
+  g.add(tub);
+  // 젖은 빨래 한 장 (돌 위)
+  const wet = mesh(new THREE.PlaneGeometry(0.6, 0.45).rotateX(-PI / 2), std({ color: 0x9ab0c8, roughness: 0.6, side: THREE.DoubleSide }), g, 0.55, 0.22, -0.1, { cast: false });
+  wet.rotation.y = 0.4;
+  return { group: g, size: { w: 1.8, d: 1.4 }, paddle };
+}
+const H_blob = (r) => new THREE.SphereGeometry(r, 10, 8);
+
+// 대나무 숲
+export function buildBamboo(M, { n = 14, radius = 1.6, seed = 5 } = {}) {
+  const g = new THREE.Group();
+  const r = rand(seed * 17 + 3);
+  const stalkMat = std({ color: 0x5f8a3a, roughness: 0.55 });
+  const nodeMat = std({ color: 0x4a6e2c, roughness: 0.6 });
+  const leafMat = std({ color: 0x4f7f34, roughness: 0.8, side: THREE.DoubleSide, flatShading: true });
+  const stalks = [];
+  for (let i = 0; i < n; i++) {
+    const a = r() * PI * 2, d = Math.sqrt(r()) * radius;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.7;
+    const h = 3.2 + r() * 1.8;
+    const st = new THREE.Group();
+    st.position.set(x, 0, z);
+    st.rotation.z = (r() - 0.5) * 0.1;
+    st.rotation.x = (r() - 0.5) * 0.1;
+    mesh(cyl(0.05, 0.065, h, 7), stalkMat, st, 0, h / 2, 0);
+    for (let y = 0.45; y < h; y += 0.42 + r() * 0.1) mesh(cyl(0.07, 0.07, 0.04, 7), nodeMat, st, 0, y, 0, { cast: false });
+    for (let k = 0; k < 5; k++) {
+      const lf = mesh(new THREE.ConeGeometry(0.12, 0.55, 3).rotateZ(Q), leafMat, st, 0, h * (0.6 + r() * 0.4), 0);
+      lf.rotation.y = r() * PI * 2;
+      lf.rotation.z = -0.3 - r() * 0.4;
+      lf.scale.z = 0.25;
+    }
+    g.add(st);
+    stalks.push(st);
+  }
+  // 표식 새긴 앞쪽 대나무 하나
+  const mark = new THREE.Group();
+  mark.position.set(0, 0, radius * 0.75);
+  const mh = 3.4;
+  mesh(cyl(0.06, 0.075, mh, 8), stalkMat, mark, 0, mh / 2, 0);
+  for (let y = 0.45; y < mh; y += 0.45) mesh(cyl(0.08, 0.08, 0.04, 8), nodeMat, mark, 0, y, 0, { cast: false });
+  const tex = textBoardTexture(['活'], { w: 96, h: 128, bg: '#5f8a3a', fg: '#e8e0b0', border: null, size: 80, weight: 900 });
+  mesh(new THREE.PlaneGeometry(0.11, 0.15), std({ map: tex, roughness: 0.7 }), mark, 0, 1.25, 0.072, { cast: false });
+  g.add(mark);
+  return { group: g, size: { w: radius * 2, d: radius * 1.5 }, stalks, mark };
+}
+
+// 도술 가마솥 (돌 아궁이 위, 김이 펄펄)
+export function buildCauldron(M) {
+  const g = new THREE.Group();
+  const stoneMat = std({ color: 0x5a544c, roughness: 0.95, flatShading: true });
+  mesh(cyl(0.85, 0.95, 0.6, 10), stoneMat, g, 0, 0.3, 0);
+  mesh(box(0.42, 0.32, 0.2), M.dark, g, 0, 0.22, 0.86);
+  const ember = mesh(new THREE.PlaneGeometry(0.36, 0.22), std({ color: 0xff7a2a, emissive: 0xff5a10, emissiveIntensity: 2.2 }), g, 0, 0.2, 0.965, { cast: false });
+  const pot = new THREE.LatheGeometry([new THREE.Vector2(0.01, 0), new THREE.Vector2(0.45, 0.05), new THREE.Vector2(0.68, 0.3), new THREE.Vector2(0.72, 0.45), new THREE.Vector2(0.86, 0.48), new THREE.Vector2(0.86, 0.52), new THREE.Vector2(0.66, 0.55)], 20);
+  mesh(pot, M.iron, g, 0, 0.5, 0);
+  const lid = new THREE.Group();
+  lid.position.set(0, 1.05, 0);
+  mesh(new THREE.SphereGeometry(0.66, 18, 8, 0, PI * 2, 0, 0.55), std({ color: 0x3a3430, roughness: 0.4, metalness: 0.5 }), lid, 0, -0.55, 0);
+  mesh(cyl(0.08, 0.1, 0.1, 10), M.woodDark, lid, 0, 0.2, 0);
+  const tal = mesh(new THREE.PlaneGeometry(0.16, 0.4), std({ map: talismanTexture('封'), roughness: 0.9, side: THREE.DoubleSide, transparent: true }), lid, 0, 0.0, 0.5, { cast: false });
+  tal.rotation.x = -0.75;
+  g.add(lid);
+  // 김
+  const steam = new THREE.Group();
+  steam.position.set(0, 1.3, 0);
+  const sm = new THREE.SpriteMaterial({ map: glowTexture('230,230,240'), transparent: true, depthWrite: false, opacity: 0.35 });
+  const puffs = [];
+  for (let i = 0; i < 6; i++) {
+    const s = new THREE.Sprite(sm.clone());
+    s.userData.ph = i / 6;
+    steam.add(s);
+    puffs.push(s);
+  }
+  g.add(steam);
+  const anim = (t) => {
+    for (const s of puffs) {
+      const k = (t * 0.35 + s.userData.ph) % 1;
+      s.position.set(Math.sin(k * 6 + s.userData.ph * 9) * 0.15, k * 1.6, Math.cos(k * 5) * 0.1);
+      s.scale.setScalar(0.4 + k * 0.9);
+      s.material.opacity = Math.sin(k * PI) * 0.35;
+    }
+  };
+  return { group: g, size: { w: 1.9, d: 1.9 }, lid, ember, steam, anim };
+}
+
+// 빨간 편지함
+export function buildMailbox(M) {
+  const g = new THREE.Group();
+  const red = std({ color: 0xc02a22, roughness: 0.45 });
+  mesh(cyl(0.06, 0.07, 0.9, 8), M.woodDark, g, 0, 0.45, 0);
+  mesh(box(0.62, 0.62, 0.48), red, g, 0, 1.2, 0);
+  mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.48, 16, 1, false, 0, PI).rotateX(Q).rotateZ(Q), red, g, 0, 1.51, 0);
+  mesh(box(0.34, 0.035, 0.02), M.dark, g, 0, 1.36, 0.245);
+  const flap = new THREE.Group();
+  flap.position.set(0, 1.39, 0.25);
+  mesh(box(0.4, 0.07, 0.02), std({ color: 0xa82018, roughness: 0.45 }), flap, 0, -0.035, 0);
+  g.add(flap);
+  const letter = new THREE.Group();
+  letter.position.set(0, 1.36, 0.26);
+  mesh(box(0.24, 0.16, 0.01), std({ color: 0xf6f0e0, roughness: 0.9, emissive: 0xffe0a0, emissiveIntensity: 0.15 }), letter, 0, 0.06, 0);
+  mesh(box(0.06, 0.06, 0.012), M.red, letter, 0, 0.06, 0.004);
+  g.add(letter);
+  const tex = textBoardTexture(['편지'], { w: 192, h: 96, bg: '#c02a22', fg: '#fff3c8', border: null, size: 56, weight: 900 });
+  mesh(new THREE.PlaneGeometry(0.4, 0.2), std({ map: tex, roughness: 0.5 }), g, 0, 1.08, 0.242, { cast: false });
+  const sn = mesh(new THREE.SphereGeometry(0.32, 12, 6, 0, PI * 2, 0, PI / 2), M.snow, g, 0, 1.55, 0);
+  sn.scale.set(1, 0.3, 0.9);
+  return { group: g, size: { w: 0.7, d: 0.6 }, flap, letter };
+}
+
+// 아이들 나무 썰매
+export function buildKidSled(M) {
+  const g = new THREE.Group();
+  for (const sx of [-0.32, 0.32]) {
+    const pts = [new THREE.Vector3(sx, 0.04, -0.7), new THREE.Vector3(sx, 0.03, 0.45), new THREE.Vector3(sx, 0.18, 0.75), new THREE.Vector3(sx, 0.32, 0.68)];
+    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.03, 6), M.iron, g);
+    for (const z of [-0.45, 0.3]) mesh(box(0.05, 0.2, 0.05), M.woodDark, g, sx, 0.13, z);
+  }
+  for (let i = 0; i < 5; i++) mesh(box(0.8, 0.04, 0.2), M.woodLight, g, 0, 0.25, -0.55 + i * 0.24);
+  mesh(cyl(0.012, 0.012, 1.4, 4), M.rope, g, 0, 0.3, 1.1).rotation.x = Q * 0.9;
+  const sn = mesh(box(0.7, 0.05, 0.9), M.snow, g, 0.05, 0.29, -0.1);
+  void sn;
+  return { group: g, size: { w: 0.9, d: 1.6 } };
+}

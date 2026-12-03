@@ -4,15 +4,16 @@ import { randomInt, randomBytes } from 'node:crypto';
 import { handler, rest, getOne, enc, HttpError, cleanCode, hashPassword, verifyPassword, newCode, isUuid, uploadImage, roomStatus } from './_lib.js';
 import { validatePuzzles, cleanPuzzle, cleanCooldown } from '../js/game/answer.js';
 import { STORY_IDS, cleanStoryVars } from '../js/game/stories.js';
+import { puzzleCount } from '../js/game/themes.js';
 
-const COUNT = 7;
 const START_DELAY_MS = Number(process.env.ROOM_START_DELAY_MS ?? 5000); // 출발 전 카운트다운 (기본 5초)
 
 function cleanConfig({ title, story, puzzles, cooldown, storyVars }) {
   const t = String(title || '').trim().slice(0, 40);
   if (!t) throw new HttpError(400, '게임 제목을 입력해 주세요.');
   if (!STORY_IDS.includes(story)) throw new HttpError(400, '이야기를 골라 주세요.');
-  const errs = validatePuzzles(puzzles, COUNT);
+  // 문제 수는 이야기마다 정해져 있음 (설화 13 · 홍길동 12 · 김삿갓 15 · 전우치 12 · 선생님 14)
+  const errs = validatePuzzles(puzzles, puzzleCount(story));
   if (errs.length) throw new HttpError(400, errs.join('\n'));
   const ps = puzzles.map(cleanPuzzle);
   return { title: t, story, puzzles: ps, cooldown: cleanCooldown(cooldown), story_vars: cleanStoryVars(storyVars) };
@@ -26,7 +27,7 @@ async function auth(code, password) {
   }
   return c;
 }
-const finalSeq = () => Array.from({ length: COUNT }, () => 'NESW'[randomInt(4)]).join('');
+const finalSeq = (n) => Array.from({ length: n }, () => 'NESW'[randomInt(4)]).join('');
 // 편집 화면에서 올린 그림(data URL)은 Storage 에 저장하고 주소로 바꿈
 async function storeImages(code, puzzles) {
   for (let i = 0; i < puzzles.length; i++) {
@@ -49,7 +50,7 @@ export default handler({
       const exists = await getOne('configs', `code=eq.${code}`, 'code');
       if (exists) continue;
       await storeImages(code, cfg.puzzles);
-      await rest('configs', { method: 'POST', body: { code, ...cfg, final_seq: finalSeq(), edit_hash: hashPassword(pw), status: 'waiting', round: 1 } });
+      await rest('configs', { method: 'POST', body: { code, ...cfg, final_seq: finalSeq(cfg.puzzles.length), edit_hash: hashPassword(pw), status: 'waiting', round: 1 } });
       return { code };
     }
     throw new HttpError(500, '코드를 만들지 못했어요. 다시 시도해 주세요.');
@@ -63,7 +64,9 @@ export default handler({
     const c = await auth(body.code, body.password);
     const cfg = cleanConfig(body);
     await storeImages(c.code, cfg.puzzles);
-    const rows = await rest(`configs?code=eq.${enc(c.code)}`, { method: 'PATCH', body: { ...cfg, updated_at: new Date().toISOString() }, prefer: 'return=representation' });
+    // 문제 수가 바뀌면 (이야기를 바꾸거나 예전 7문제 구성을 고치면) 마지막 퍼즐 정답도 새로 정함
+    const seq = String(c.final_seq || '').length === cfg.puzzles.length ? {} : { final_seq: finalSeq(cfg.puzzles.length) };
+    const rows = await rest(`configs?code=eq.${enc(c.code)}`, { method: 'PATCH', body: { ...cfg, ...seq, updated_at: new Date().toISOString() }, prefer: 'return=representation' });
     return publicFull(rows[0]);
   },
 

@@ -1,6 +1,6 @@
 // 교사용 편집 모드
 import { STORIES, STORY_IDS, getStory, cleanStoryVars } from './game/stories.js';
-import { getSpots, getTheme, DIRS, PUZZLE_COUNT, DEMO_CONFIG } from './game/content.js';
+import { getSpots, getTheme, DIRS, DEMO_CONFIG, puzzleCount, HANJA_NUM, koCount } from './game/content.js';
 import { validatePuzzles, normalizeDirection, normalizeOX, ANSWER_TYPES, DEFAULT_COOLDOWN, cleanCooldown, cooldownFor } from './game/answer.js';
 import { formatTime } from './game/state.js';
 
@@ -9,9 +9,32 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const DRAFT_KEY = 'hanok.editor.draft';
 
 const blankPuzzle = () => ({ q: '', image: '', type: 'number', answer: '', hint: '', options: ['', '', '', ''] });
-let cfg = { title: '', story: 'seolhwa', storyVars: {}, puzzles: Array.from({ length: PUZZLE_COUNT }, blankPuzzle), cooldown: { ...DEFAULT_COOLDOWN } };
+let cfg = { title: '', story: 'seolhwa', storyVars: {}, puzzles: Array.from({ length: puzzleCount('seolhwa') }, blankPuzzle), cooldown: { ...DEFAULT_COOLDOWN } };
 let activePanel = 'basic', activePz = 0;
-const spots = () => getSpots(cfg.story);
+const COUNT = () => cfg.puzzles.length;
+const spots = () => getSpots(cfg.story, COUNT());
+const isBlank = (p) => !String(p?.q || '').trim();
+// 이야기마다 문제 수가 다름 → 문제 칸 수를 맞춤 (마을 문제는 앞, 집 안 4문제는 항상 마지막)
+// 줄어서 빠진 마을 문제는 기억해 두었다가 다시 늘어나면 되살림
+let spare = [];
+function fitPuzzles(n, { ask = false } = {}) {
+  const ps = cfg.puzzles;
+  if (ps.length === n) return true;
+  const indoor = ps.slice(-4), outdoor = ps.slice(0, -4);
+  const want = n - 4;
+  if (outdoor.length > want) {
+    const cut = outdoor.slice(want);
+    const lost = cut.filter((p) => !isBlank(p)).length;
+    if (ask && lost && !confirm(`이 이야기는 문제가 ${n}개예요. 지금 써 둔 마을 문제 중 ${lost}개가 빠져요.\n(다시 문제가 많은 이야기로 바꾸면 되살아나요) 바꿀까요?`)) return false;
+    spare = [...cut, ...spare];
+    cfg.puzzles = [...outdoor.slice(0, want), ...indoor];
+  } else {
+    const add = want - outdoor.length;
+    const back = spare.splice(0, add);
+    cfg.puzzles = [...outdoor, ...back, ...Array.from({ length: add - back.length }, blankPuzzle), ...indoor];
+  }
+  return true;
+}
 let loaded = null; // { code, password }
 
 async function api(action, body) {
@@ -73,14 +96,17 @@ async function compressImage(file) {
 // ---------------- 이야기 ----------------
 function renderStories() {
   $('stories').innerHTML = STORY_IDS.map((id) => {
-    const s = getStory(id, id === 'teacher' ? cfg.storyVars : undefined);
+    const s = getStory(id, id === 'teacher' ? cfg.storyVars : undefined);  // 카드에는 그 이야기의 기본 문제 수로
     const th = getTheme(id);
     return `<button type="button" class="story-card" role="radio" aria-checked="${cfg.story === id}" data-story="${id}">
-      <span class="hj">${esc(s.hanja)}</span><h3>${esc(s.name)}</h3><div class="mood">${th.moodIcon} ${esc(th.mood)}</div><p>${esc(s.synopsis)}</p><div class="tr">보물: ${esc(s.treasure)}</div></button>`;
+      <span class="hj">${esc(s.hanja)}</span><h3>${esc(s.name)}</h3><div class="mood">${th.moodIcon} ${esc(th.mood)} · 문제 ${puzzleCount(id)}개</div><p>${esc(s.synopsis)}</p><div class="tr">보물: ${esc(s.treasure)}</div></button>`;
   }).join('');
   $('stories').querySelectorAll('[data-story]').forEach((b) => b.addEventListener('click', () => {
     if (cfg.story === b.dataset.story) return;
+    const before = COUNT();
+    if (!fitPuzzles(puzzleCount(b.dataset.story), { ask: true })) return;
     cfg.story = b.dataset.story;
+    if (COUNT() !== before) toast(`이 이야기는 문제가 ${COUNT()}개예요.${COUNT() > before ? ' 새로 생긴 문제 칸을 채워 주세요.' : ''}`);
     renderStories();
     renderPuzzles();
     setPanel(activePanel);
@@ -90,7 +116,7 @@ function renderStories() {
   renderStoryboard();
 }
 function renderStoryboard() {
-  const s = getStory(cfg.story, cfg.storyVars);
+  const s = getStory(cfg.story, cfg.storyVars, COUNT());
   const th = getTheme(cfg.story);
   const first = s.intro.split('\n\n').slice(0, 2).join('\n\n');
   const items = [
@@ -98,22 +124,29 @@ function renderStoryboard() {
     { t: '마을 입구 · 장승', d: first },
     ...spots().map((sp, i) => ({
       t: `${sp.name} — ${i + 1}번 문제`,
-      d: s.spots[i] + (sp.reward ? `\n→ 풀면 ${sp.reward === 'key' ? '놋쇠 열쇠(대감댁 문)' : '등잔(어두운 별당)'}도 얻어요.` : ''),
-      tag: `선생님 문제 ${i + 1} → ${s.fragment} 〔${'一二三四五六七'[i]}〕`,
+      d: (s.spots[sp.id] || '') + (sp.reward ? `\n→ 풀면 ${sp.reward === 'key' ? '놋쇠 열쇠(대감댁 문)' : '등잔(어두운 별당)'}도 얻어요.` : ''),
+      tag: `선생님 문제 ${i + 1} → ${s.fragment} 〔${HANJA_NUM[i]}〕`,
     })),
-    { t: `${th.final.name} — 8번 퍼즐`, d: `${s.stele}\n\n→ 다 밟으면: ${th.final.openText.split('\n')[0]}`, tag: '일곱 조각으로 푸는 마지막 퍼즐', final: true },
+    { t: `${th.final.name} — ${COUNT() + 1}번 퍼즐`, d: `${s.stele}\n\n→ 다 밟으면: ${th.final.openText.split('\n')[0]}`, tag: `${koCount(COUNT())} 조각으로 푸는 마지막 퍼즐`, final: true },
     { t: th.final.vault, d: s.finalLetter },
   ];
   $('storyboard').innerHTML = items.map((it) => `<li><b>${esc(it.t)}</b><span>${esc(it.d)}</span>${it.tag ? `<em class="tag ${it.final ? 'final' : ''}">${esc(it.tag)}</em>` : ''}</li>`.replace('<li>', it.map ? '<li class="map">' : '<li>')).join('');
 }
 
 // ---------------- 문제 ----------------
-const NOTES = {
-  0: '풀면 대감댁 열쇠가 나와요',
-  4: '대감댁 안 (1번을 먼저 풀어야 들어감) · 풀면 등잔',
-  6: '별당 안 (5번을 먼저 풀어야 들어감)',
-};
+// 문제 칸 옆 안내 (대감댁·별당은 집 안 4문제 중 2·4번째 → 문제 수에 따라 번호가 달라짐)
+function notes() {
+  const n = COUNT();
+  return {
+    0: '풀면 대감댁 열쇠가 나와요',
+    [n - 3]: '대감댁 안 (1번을 먼저 풀어야 들어감) · 풀면 등잔',
+    [n - 1]: `별당 안 (${n - 2}번을 먼저 풀어야 들어감)`,
+  };
+}
 function renderPuzzles() {
+  const NOTES = notes();
+  $('pzTotal').textContent = COUNT();
+  $('pzTotalIntro').textContent = COUNT();
   $('puzzles').innerHTML = cfg.puzzles.map((p, i) => {
     const type = ANSWER_TYPES[p.type] ? p.type : 'number';
     return `
@@ -248,13 +281,14 @@ function renderAnswer(box, i) {
 
 // ---------------- 왼쪽 메뉴 · 패널 ----------------
 function setPanel(name, pz) {
-  if (pz != null) activePz = Math.max(0, Math.min(PUZZLE_COUNT - 1, pz));
+  if (pz != null) activePz = Math.max(0, Math.min(COUNT() - 1, pz));
+  activePz = Math.min(activePz, COUNT() - 1);
   activePanel = name;
   document.querySelectorAll('[data-panel]').forEach((el) => { el.hidden = el.dataset.panel !== name; });
   document.querySelectorAll('#puzzles .pz').forEach((el) => { el.hidden = +el.dataset.i !== activePz; });
   $('pzNow').textContent = activePz + 1;
   $('pzPrev').disabled = activePz === 0;
-  $('pzNext').disabled = activePz === PUZZLE_COUNT - 1;
+  $('pzNext').disabled = activePz === COUNT() - 1;
   if (name === 'save') renderChecks();
   if (name === 'room') refreshRoom(true);
   if (name === 'board') loadBoard();
@@ -263,7 +297,7 @@ function setPanel(name, pz) {
   window.scrollTo({ top: 0 });
 }
 function puzzleProblems(i) {
-  return validatePuzzles(cfg.puzzles.map((p, k) => (k === i ? p : { q: 'x', type: 'number', answer: '1' })), PUZZLE_COUNT);
+  return validatePuzzles(cfg.puzzles.map((p, k) => (k === i ? p : { q: 'x', type: 'number', answer: '1' })), COUNT());
 }
 function refreshNav() {
   if ($('editor').hidden) return;
@@ -278,8 +312,8 @@ function refreshNav() {
   }).join('');
   $('navPuzzles').querySelectorAll('[data-pz]').forEach((b) => b.addEventListener('click', () => setPanel('puzzles', +b.dataset.pz)));
   const okCount = cfg.puzzles.filter((_, i) => !puzzleProblems(i).length).length;
-  $('navPzSt').textContent = `${okCount}/7`;
-  $('navPzSt').className = `nav-st ${okCount === 7 ? 'ok' : ''}`;
+  $('navPzSt').textContent = `${okCount}/${COUNT()}`;
+  $('navPzSt').className = `nav-st ${okCount === COUNT() ? 'ok' : ''}`;
   $('navBasicSt').textContent = String($('title').value || '').trim() ? '✓' : '';
   $('navBasicSt').className = `nav-st ${String($('title').value || '').trim() ? 'ok' : ''}`;
   $('navSaveSt').textContent = loaded ? loaded.code : '';
@@ -289,7 +323,7 @@ function renderChecks() {
   const errs = collect();
   $('checkList').innerHTML = errs.length
     ? `<p class="chk-title">저장하기 전에 확인해 주세요 (${errs.length})</p>${errs.map((e) => {
-      const m = /^(\d)번/.exec(e);
+      const m = /^(\d+)번/.exec(e);
       return `<button type="button" class="chk-item" ${m ? `data-pz="${+m[1] - 1}"` : 'data-basic'}>⚠️ ${esc(e)} <span>고치러 가기 →</span></button>`;
     }).join('')}`
     : '<p class="chk-ok">✅ 모든 칸이 채워졌어요. 왼쪽 아래 <b>저장하기</b>를 눌러 주세요.</p>';
@@ -351,6 +385,12 @@ function openEditor() {
   cfg.storyVars = cleanStoryVars(cfg.storyVars);
   $('svTeacher').value = cfg.storyVars.teacher; $('svGift').value = cfg.storyVars.gift; $('svLetter').value = cfg.storyVars.letter;
   activePz = 0;
+  spare = [];
+  // 예전 구성(7문제)이나 다른 이야기의 초안이면 이 이야기의 문제 수로 맞춤
+  const before = COUNT();
+  if (before < 4) cfg.puzzles = Array.from({ length: puzzleCount(cfg.story) }, blankPuzzle);
+  fitPuzzles(puzzleCount(cfg.story));
+  if (COUNT() > before && before >= 4) setTimeout(() => toast(`이 이야기는 이제 문제가 ${COUNT()}개예요. 새로 생긴 ${COUNT() - before}개 문제 칸을 채워 저장해 주세요.`), 300);
   renderStories();
   renderPuzzles();
   renderCooldown();
@@ -397,7 +437,7 @@ function collect() {
   cfg.title = $('title').value.trim();
   const errs = [];
   if (!cfg.title) errs.push('게임 제목을 입력해 주세요.');
-  errs.push(...validatePuzzles(cfg.puzzles, PUZZLE_COUNT));
+  errs.push(...validatePuzzles(cfg.puzzles, puzzleCount(cfg.story)));
   return errs;
 }
 
@@ -467,7 +507,7 @@ async function loadBoard() {
     const done = entries.filter((x) => x.finishedAt);
     const playing = entries.filter((x) => !x.finishedAt);
     const row = (s, i) => `<tr><td class="rk">${s.finishedAt ? i + 1 : '-'}</td><td class="nm">${esc(s.nickname)}</td>
-      <td>${s.finishedAt ? formatTime(s.elapsedMs) : `<span class="dim">진행 중 · ${s.solved}/7</span>`}</td><td>${s.hints}</td><td class="dim">${s.wrong}</td>
+      <td>${s.finishedAt ? formatTime(s.elapsedMs) : `<span class="dim">진행 중 · ${s.solved}/${COUNT()}</span>`}</td><td>${s.hints}</td><td class="dim">${s.wrong}</td>
       <td class="sc">${s.finishedAt ? formatTime(s.scoreMs) : ''}</td><td><button type="button" class="del" data-del="${s.id}">삭제</button></td></tr>`;
     box.innerHTML = entries.length
       ? `<table class="board"><thead><tr><th>순위</th><th>이름</th><th>시간</th><th>힌트</th><th>오답</th><th>기록</th><th></th></tr></thead>
@@ -531,7 +571,7 @@ function renderRoomList(entries) {
   box.innerHTML = list.map((e) => {
     const st = e.finishedAt ? `<em class="tag done">탈출 ${formatTime(e.elapsedMs)}</em>`
       : room?.status === 'waiting' ? `<em class="tag wait">대기</em>`
-        : `<em class="tag play">${e.solved}/7</em>`;
+        : `<em class="tag play">${e.solved}/${COUNT()}</em>`;
     return `<div class="rl-item ${e.online || e.finishedAt ? '' : 'off'}"><span class="dot-on"></span><b>${esc(e.nickname)}</b>${st}${e.wrong ? `<span class="muted tiny">오답 ${e.wrong}</span>` : ''}</div>`;
   }).join('');
 }

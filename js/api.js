@@ -48,7 +48,8 @@ export function createLocalBackend(fullConfig, { persist = true } = {}) {
   let mem = { sessions: {} };
   const store = (db) => { mem = db; if (persist) try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* 무시 */ } };
   const db0 = load();
-  if (!db0.finalSeq) { db0.finalSeq = randomFinalSeq(fullConfig.puzzles.length); store(db0); }
+  // 문제 수가 바뀌었으면(예: 예전 체험판 기록) 처음부터 새로
+  if (!db0.finalSeq || db0.finalSeq.length !== fullConfig.puzzles.length) { db0.finalSeq = randomFinalSeq(fullConfig.puzzles.length); db0.sessions = {}; store(db0); }
   const seq = () => load().finalSeq;
   const cd = cleanCooldown(fullConfig.cooldown);
   const pub = () => ({ code: fullConfig.code, title: fullConfig.title, story: fullConfig.story, puzzles: fullConfig.puzzles.map(publicPuzzle), cooldown: cd, storyVars: fullConfig.storyVars || {}, local: true });

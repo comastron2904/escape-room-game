@@ -666,7 +666,8 @@ export async function createWorld(canvas, options) {
     renderer.shadowMap.needsUpdate = true;
   }
 
-  const SPOT_IDS = ['well', 'snowman', 'pavilion', 'bandaji', 'screen', 'cabinet', 'najeon'];
+  // 문제 번호 → 장소 id (문제 수가 테마마다 달라서 게임에서 받아 옴)
+  const SPOT_IDS = options.game?.spotIds || ['well', 'snowman', 'pavilion', 'bandaji', 'screen', 'cabinet', 'najeon'];
   function applyState(s) {
     for (const i of s.solved || []) SOLVED_POSE[SPOT_IDS[i]]?.(1);
     if (s.finished) { B.treasure.open(1); B.sparkles.visible = true; }
@@ -955,7 +956,7 @@ export async function createWorld(canvas, options) {
     destroy() { cancelAnimationFrame(raf); tag.remove(); renderer.dispose(); if (skyEl) skyEl.dataset.sky = ''; },
   };
   if (new URLSearchParams(location.search).has('debug')) {
-    window.__hanok = { areas, player, api, teleport(x, z) { player.x = x; player.z = z; }, scene, camera };
+    window.__hanok = { areas, player, api, teleport(x, z) { player.x = x; player.z = z; }, scene, camera, renderer };
   }
   return api;
 }

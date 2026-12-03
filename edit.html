@@ -26,7 +26,7 @@
     <section id="entry" class="ed-entry">
       <div class="ed-card paper">
         <h2>✨ 새 구성 만들기</h2>
-        <p class="muted">이야기를 고르고 교과 문제 7개를 입력하면, 학생에게 알려 줄 <b>구성 코드</b>가 만들어져요.</p>
+        <p class="muted">이야기를 고르고 교과 문제(이야기마다 12~15개)를 입력하면, 학생에게 알려 줄 <b>구성 코드</b>가 만들어져요.</p>
         <button id="newBtn" class="btn btn-gold" type="button">새로 만들기</button>
         <p class="muted tiny" id="draftInfo"></p>
       </div>
@@ -71,6 +71,7 @@
           <div class="basic-grid">
             <div>
               <h3 class="sub-h">이야기 고르기</h3>
+              <p class="muted">이야기마다 맵의 구성요소가 달라서 문제 수도 달라요. 고른 이야기: 교과 문제 <b id="pzTotalIntro">13</b>개</p>
               <div id="stories" class="story-cards"></div>
               <div id="storyVarsBox" class="story-vars" hidden>
                 <h3 class="sub-h">✏️ 우리 반 맞춤 이야기</h3>
@@ -89,7 +90,7 @@
         <!-- 2. 교과 문제 -->
         <section class="ed-panel paper" data-panel="puzzles" hidden>
           <header class="panel-head row-head">
-            <div><h2>🧩 교과 문제 <span id="pzNow">1</span> / 7</h2><p class="muted">숫자·방향·단답형·객관식·O/X 중 정답 종류를 고르고, 그림도 붙일 수 있어요.</p></div>
+            <div><h2>🧩 교과 문제 <span id="pzNow">1</span> / <span id="pzTotal">13</span></h2><p class="muted">숫자·방향·단답형·객관식·O/X 중 정답 종류를 고르고, 그림도 붙일 수 있어요.</p></div>
             <div class="pz-pager"><button type="button" class="btn btn-ghost btn-sm" id="pzPrev">◀ 이전</button><button type="button" class="btn btn-ghost btn-sm" id="pzNext">다음 ▶</button></div>
           </header>
           <div id="puzzles" class="pz-list"></div>

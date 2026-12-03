@@ -1,5 +1,5 @@
 // 상호작용 규칙: 어떤 물건을 누르면 무슨 일이 일어나는지
-import { getSpots, getItems, getFlavor, getTheme, fragmentText, buildGoals } from './content.js';
+import { getSpots, getItems, getFlavor, getTheme, fragmentText, buildGoals, koCount } from './content.js';
 import { addItem, removeItem, addClue, markSeen, has } from './state.js';
 
 const BASE_LABELS = {
@@ -26,7 +26,8 @@ for (const a of ['seodang', 'daegam', 'yakbang', 'byeoldang']) BASE_LABELS[`exit
 export function createGame({ state, ui, world, save, backend, config, story }) {
   const flags = state.flags;
   const theme = getTheme(story.id);
-  const SPOTS = getSpots(story.id);
+  const COUNT = config.puzzles.length;
+  const SPOTS = getSpots(story.id, COUNT);
   const ITEMS = getItems(story.id);
   const FLAVOR = getFlavor(story.id);
   const SPOT_INDEX = Object.fromEntries(SPOTS.map((s, i) => [s.id, i]));
@@ -34,7 +35,7 @@ export function createGame({ state, ui, world, save, backend, config, story }) {
   const LABELS = {
     ...BASE_LABELS,
     stele: [theme.stele.title, '읽기'],
-    altar: [fin.name, '일곱 걸음 밟기'],
+    altar: [fin.name, `${koCount(COUNT)} 걸음 밟기`],
     stairs: [fin.stairs, '내려가기'],
     chest: [fin.chest, fin.chestAction],
   };
@@ -141,7 +142,7 @@ export function createGame({ state, ui, world, save, backend, config, story }) {
     const pz = config.puzzles[i];
     const solved = state.solved.includes(i);
     const res = await ui.puzzle({
-      index: i, spot: sp, intro: story.spots[i], puzzle: pz, solved,
+      index: i, spot: sp, intro: story.spots[sp.id] || '', puzzle: pz, solved,
       fragment: solved ? fragmentText(story, i + 1, state.fragments[i]) : null,
       lockUntil: state.locks?.[`p${i}`] || 0,
       onLock: (until) => { state.locks = { ...(state.locks || {}), [`p${i}`]: until }; save(); },
@@ -164,14 +165,14 @@ export function createGame({ state, ui, world, save, backend, config, story }) {
       flags[`got_${sp.reward}`] = true;
       await getItem(sp.reward);
     }
-    if (state.solved.length === config.puzzles.length) ui.toast(`✨ 일곱 조각을 모두 모았다! 이제 ${fin.icon} ${fin.name}에 가 보자.`);
+    if (state.solved.length === config.puzzles.length) ui.toast(`✨ ${koCount(COUNT)} 조각을 모두 모았다! 이제 ${fin.icon} ${fin.name}에 가 보자.`);
   }
 
   async function openFinal() {
     if (state.solved.length < config.puzzles.length) {
       return ui.text({ ...FLAVOR.altar_empty, text: `${FLAVOR.altar_empty.text}\n\n지금까지 모은 조각: ${state.solved.length} / ${config.puzzles.length}` });
     }
-    // 얻은 순서가 아니라 조각 번호(一~七) 순서로 보여 줌
+    // 얻은 순서가 아니라 조각 번호(一, 二, 三 …) 순서로 보여 줌
     const frags = [...state.solved].sort((a, b) => a - b).map((i) => fragmentText(story, i + 1, state.fragments[i]));
     const seq = await ui.finalPuzzle({
       length: config.puzzles.length, fragments: frags, story, theme,
@@ -237,7 +238,7 @@ export function createGame({ state, ui, world, save, backend, config, story }) {
     save();
   }
 
-  return { interact, labelFor, isNew, markerKind, goalList, revealHint, theme, items: ITEMS };
+  return { interact, labelFor, isNew, markerKind, goalList, revealHint, theme, items: ITEMS, spotIds: SPOTS.map((s) => s.id) };
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

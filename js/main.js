@@ -2,7 +2,7 @@
 import { generateLook, drawCharacter, loadProfile, saveProfile } from './character.js';
 import { loadSave, saveState, clearSave, freshState, formatTime } from './game/state.js';
 import { createGame } from './game/logic.js';
-import { getItems, getTheme, DIRS, DIR_KEYS, DEMO_CONFIG, HINT_PENALTY_MS, PUZZLE_COUNT, fragmentText } from './game/content.js';
+import { getItems, getTheme, DIRS, DIR_KEYS, DEMO_CONFIG, HINT_PENALTY_MS, HANJA_NUM, koCount, fragmentText } from './game/content.js';
 import { getStory, fixJosa } from './game/stories.js';
 import { createRemoteBackend, createLocalBackend } from './api.js';
 import { ANSWER_TYPES } from './game/answer.js';
@@ -17,7 +17,8 @@ const params = new URLSearchParams(location.search);
 const AREA_NAMES = { village: '한옥마을', seodang: '서당 (書堂)', daegam: '대감댁 (大監宅)', yakbang: '약방 (藥房)', byeoldang: '별당 (別堂)', vault: '지하 보물창고' };
 const theme = () => getTheme(story?.id);
 const ITEMS = new Proxy({}, { get: (_, k) => getItems(story?.id)[k] });
-const GOAL_TEXT = () => `마을 곳곳 일곱 곳에 문제가 숨겨져 있어요. 문제를 풀어 자물쇠를 열 때마다 조각을 하나씩 얻고, 일곱 조각을 모아 ${theme().final.where}의 마지막 퍼즐을 풀면 보물로 가는 길이 열립니다.`;
+const N = () => koCount(config?.puzzles?.length || 7); // 문제 수 (열세, 열다섯 …)
+const GOAL_TEXT = () => `마을 곳곳 ${N()} 곳에 문제가 숨겨져 있어요. 문제를 풀어 자물쇠를 열 때마다 조각을 하나씩 얻고, ${N()} 조각을 모두 모아 ${theme().final.where}의 마지막 퍼즐을 풀면 보물로 가는 길이 열립니다.`;
 
 let world = null;
 let game = null;
@@ -120,8 +121,8 @@ function uiFragment({ order, text, count, total }) {
       <div class="get-icon frag-icon">👣</div>
       <p class="get-kicker">조각 ${count} / ${total}</p>
       <h2>${esc(story.fragment)}</h2>
-      <div class="frag-box"><span class="frag-no">${['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][order - 1]}</span><span>${esc(text.split('— ')[1] || text)}</span></div>
-      <p class="m-desc">수첩(📒)에 기록했어요. 일곱 조각을 모아 ${esc(theme().final.where)}에 가세요.</p>
+      <div class="frag-box"><span class="frag-no${order > 10 ? ' long' : ''}">${HANJA_NUM[order - 1]}</span><span>${esc(text.split('— ')[1] || text)}</span></div>
+      <p class="m-desc">수첩(📒)에 기록했어요. ${N()} 조각을 모두 모아 ${esc(theme().final.where)}에 가세요.</p>
       <div class="m-actions" style="justify-content:center"><button class="btn btn-gold" data-ok type="button">확인</button></div>
     </div>`, { onKey: okKey });
   card().querySelector('[data-ok]').addEventListener('click', () => closeModal(true));
@@ -129,11 +130,10 @@ function uiFragment({ order, text, count, total }) {
 }
 
 // ---- 숫자 / 방향 입력 공용 부품 ----
-const NUM_HANJA = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 function answerInput(type, len, { numbered = false, options = [] } = {}) {
   if (type === 'direction') {
     return `<div class="dir-wrap">
-      <div class="seq-slots${numbered ? ' numbered' : ''}" data-slots>${new Array(len).fill(0).map((_, i) => `<div class="seq-slot" data-n="${numbered ? NUM_HANJA[i] : ''}"></div>`).join('')}</div>
+      <div class="seq-slots${numbered ? ' numbered' : ''}${len > 10 ? ' many' : ''}" data-slots>${new Array(len).fill(0).map((_, i) => `<div class="seq-slot" data-n="${numbered ? HANJA_NUM[i] : ''}"></div>`).join('')}</div>
       <div class="compass">
         <span></span><button type="button" class="dir-btn" data-dir="N"><b>北</b>북 ↑</button><span></span>
         <button type="button" class="dir-btn" data-dir="W"><b>西</b>서 ←</button><button type="button" class="dir-btn back" data-back>⌫</button><button type="button" class="dir-btn" data-dir="E"><b>東</b>동 →</button>
@@ -302,11 +302,11 @@ function uiPuzzle({ index, spot, intro, puzzle, solved, fragment, submit, lockUn
   return p;
 }
 
-// ---- 마지막: 일곱 걸음 ----
+// ---- 마지막: 조각 수만큼 걸음 ----
 function uiFinal({ length, fragments, onPress, submit, lockUntil = 0, onLock }) {
   let input = null, busy = false;
-  const p = openModal(`${head(theme().final.icon, theme().final.name, '마지막 퍼즐 · 일곱 걸음')}
-    <p class="m-desc">조각 번호 〔一〕부터 〔七〕까지 차례대로, 조각에 적힌 <b>방위</b>에 맞춰 ${esc(theme().final.stones)}을 누르세요. 아래 칸의 번호가 조각 번호예요.</p>
+  const p = openModal(`${head(theme().final.icon, theme().final.name, `마지막 퍼즐 · ${koCount(length)} 걸음`)}
+    <p class="m-desc">조각 번호 〔一〕부터 〔${HANJA_NUM[length - 1]}〕까지 차례대로, 조각에 적힌 <b>방위</b>에 맞춰 ${esc(theme().final.stones)}을 누르세요. 아래 칸의 번호가 조각 번호예요.</p>
     <div class="frag-list">${fragments.map((f) => `<div>${esc(f)}</div>`).join('')}</div>
     ${answerInput('direction', length, { numbered: true })}
     <p class="err" data-err></p>
@@ -504,7 +504,7 @@ function uiEnding() {
       <div class="trophy">🏆</div>
       <p class="get-kicker">탈출 성공</p>
       <h2>${esc(story.endingTitle)}</h2>
-      <p class="m-desc">${esc(fixJosa(`일곱 문제를 모두 풀고 ${story.treasure}을(를) 찾았어요.`))}</p>
+      <p class="m-desc">${esc(fixJosa(`${N()} 문제를 모두 풀고 ${story.treasure}을(를) 찾았어요.`))}</p>
       <div class="stats">
         <div class="stat"><b>${formatTime(r.elapsedMs)}</b><span>걸린 시간</span></div>
         <div class="stat"><b>${r.hints ?? 0}</b><span>힌트 (+${r.hints ?? 0}분)</span></div>
@@ -634,7 +634,7 @@ function showStart() {
     const cont = $('continueBox');
     if (sv && sv.session && (!urlCode || urlCode === sv.code)) {
       cont.hidden = false;
-      $('continueInfo').textContent = `${sv.nickname} · 코드 ${sv.code} · 조각 ${sv.solved.length}/${PUZZLE_COUNT}${sv.finished ? ' · 탈출 완료' : ''}`;
+      $('continueInfo').textContent = `${sv.nickname} · 코드 ${sv.code} · 조각 ${sv.solved.length}개${sv.finished ? ' · 탈출 완료' : ''}`;
     }
     el.hidden = false;
     $('loading').classList.add('done');
@@ -864,7 +864,7 @@ async function main() {
     look = generateLook(state.nickname, res.roll);
     save();
   }
-  story = getStory(config.story, config.storyVars);
+  story = getStory(config.story, config.storyVars, config.puzzles.length);
   $('gameTitle').textContent = config.title || story.title;
   document.title = `${config.title || story.title} · 3D 방탈출`;
   $('loading').classList.remove('done');

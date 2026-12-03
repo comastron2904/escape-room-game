@@ -6,7 +6,7 @@ import { checkAnswer, publicPuzzle, normalizeDirection, cleanCooldown, registerW
 import { cleanStoryVars } from '../js/game/stories.js';
 
 const HINT_PENALTY_MS = 60_000;
-const HINT_KEY = /^(intro|p\d|final|treasure):\d$|^p\d:t$/;
+const HINT_KEY = /^(intro|p\d{1,2}|final|treasure):\d$|^p\d{1,2}:t$/;
 
 async function loadConfig(code) {
   const c = await getOne('configs', `code=eq.${enc(cleanCode(code))}`);
@@ -132,7 +132,7 @@ export default handler({
       await rest(`sessions?id=eq.${s.id}`, { method: 'PATCH', body: { hint_keys: keys } });
     }
     let text = null;
-    const m = /^p(\d):t$/.exec(key);
+    const m = /^p(\d{1,2}):t$/.exec(key);
     if (m) text = c.puzzles[+m[1]]?.hint || '';
     return { hints: keys.length, text };
   },

@@ -225,6 +225,38 @@ export function buildAreas({ mk, M, story }) {
   }
   ctx.flavor = flavor;
 
+  // 따로 연출이 없는 문제 장소: 풀면 살짝 흔들림
+  function wiggle(id, obj, { amp = 0.06, dur = 0.8, axis = 'z', sound = null } = {}) {
+    const gr = obj.group || obj;
+    B.spotFx[id] = async (tween, sfx) => {
+      if (sound) sfx?.(sound);
+      const r0 = gr.rotation[axis];
+      await tween(dur, (k) => { gr.rotation[axis] = r0 + Math.sin(k * PI * 6) * amp * (1 - k); });
+      gr.rotation[axis] = r0;
+    };
+  }
+  ctx.wiggle = wiggle;
+  // 우물 두레박이 올라왔다 내려감
+  function bucketFx(id, well, sound = 'bucket') {
+    const b = well.bucket, y0 = b.position.y;
+    B.spotFx[id] = async (tween, sfx) => {
+      sfx?.(sound);
+      await tween(1.0, (k) => { b.position.y = y0 + Math.sin(k * PI) * 0.75; b.rotation.z = Math.sin(k * PI * 4) * 0.25 * (1 - k); });
+      b.position.y = y0;
+    };
+  }
+  ctx.bucketFx = bucketFx;
+  // 정자 현판 아래 흔들리는 나무패
+  function pavilionTag(pav, color = '#c8a46a', text = '問') {
+    const tag = new THREE.Group();
+    tag.position.set(0, 2.62, 1.82);
+    H.mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.16, 4), M.rope, tag, 0, -0.08, 0);
+    const tex = textBoardTexture([text], { w: 128, h: 176, bg: color, fg: '#2a1a0a', border: '#5a3a1a', size: 80, weight: 900 });
+    H.mesh(new THREE.BoxGeometry(0.26, 0.34, 0.03), [M.woodLight, M.woodLight, M.woodLight, M.woodLight, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), M.woodLight], tag, 0, -0.33, 0);
+    pav.group.add(tag);
+    return tag;
+  }
+  ctx.pavilionTag = pavilionTag;
   function stele(item, x, z) {
     V.place(item, x, z, 0, { dynamic: true });
     V.inter({ id: 'stele', x, z: z + item.size.d / 2 + 0.7, pick: [item.group], marker: [x, 2.3, z], face: PI });
@@ -524,6 +556,43 @@ const LAYOUTS = {
     const lid = jars.jars[1].lid, ly0 = lid.position.y;
     B.spotPose.pavilion = (k) => { lid.position.y = ly0 + k * 0.32; lid.rotation.z = k * 0.55; lid.position.x = k * 0.18; };
 
+    // 4) 얼어붙은 우물 (대감댁과 약방 사이)
+    const well = H.buildWell(M);
+    H.mesh(new THREE.CircleGeometry(0.63, 24).rotateX(-PI / 2), M.ice, well.group, 0, 0.7, 0, { cast: false });
+    c.spot('x1', well, 34.2, 10.6, 0, { marker: [34.2, 2.9, 10.6] });
+    c.bucketFx('x1', well, 'crack');
+    // 5) 눈 덮인 정자 (남서쪽)
+    const pav = H.buildPavilion(M, ['雪月亭']);
+    H.mesh(new THREE.BoxGeometry(3.2, 0.06, 3.2), M.snow, pav.group, 0, 0.64, 0);
+    const ptag = c.pavilionTag(pav, '#dfe8f0', '雪');
+    c.spot('x2', pav, 7.6, 33.2, 0, { at: [7.6, 35.9], marker: [7.6, 3.0, 35.0] });
+    c.reserve(4.2, 29.8, 11.0, 36.6); // 정자 둘레에는 장식 나무를 두지 않음
+    c.wiggle('x2', ptag, { amp: 0.5, axis: 'x' });
+    // 6) 마을 어귀 솟대 (부리에 문 종이)
+    const sot = H.buildSotdae(M);
+    const beak = H.mesh(new THREE.PlaneGeometry(0.16, 0.22), new THREE.MeshStandardMaterial({ color: 0xf3ead2, roughness: 0.9, side: THREE.DoubleSide }), sot.group, 0.44, 4.18, 0, { cast: false });
+    c.spot('x3', sot, 20.2, 38.6, 0, { marker: [20.2, 4.6, 38.6] });
+    B.spotFx.x3 = async (tween) => { await tween(0.8, (k) => { beak.position.y = 4.18 - k * 4.0; beak.rotation.z = k * 6; }); beak.visible = false; };
+    B.spotPose.x3 = (k) => { beak.visible = k < 1; };
+    // 7) 까치밥 감나무
+    const tree = H.buildPersimmonTree(M, 1.1);
+    c.spot('x4', tree, 44.6, 35.4, 0, { at: [42.9, 35.4], marker: [44.6, 3.8, 35.4], face: Q, place: { cw: 0.8, cd: 0.8 } });
+    c.wiggle('x4', tree, { amp: 0.04 });
+    // 8) 꽁꽁 언 빨랫줄 (별당 남쪽)
+    const cl = H.buildClothesline(M, [0xf2f0ea, 0xdfe8f0, 0xf2f0ea, 0xe8e0d0]);
+    const icicle = new THREE.ConeGeometry(0.025, 0.18, 5).rotateX(PI);
+    cl.cloths.forEach((pv, i) => { for (let k = 0; k < 3; k++) H.mesh(icicle, M.ice, pv, -0.22 + k * 0.22, -0.95 - (k + i) % 2 * 0.05, 0); });
+    c.spot('x5', cl, 42.5, 28.4, 0, { at: [42.5, 29.5], marker: [42.5, 2.5, 28.4] });
+    B.spotFx.x5 = async (tween, sfx) => { sfx?.('crack'); await tween(0.9, (k) => cl.cloths.forEach((pv, i) => { pv.rotation.x = Math.sin(k * PI * 5 + i) * 0.25 * (1 - k); })); };
+    // 9) 소원 돌탑 (남서쪽 담장 옆)
+    const cairn = P.buildCairn(M, { mark: '願', seed: 4 });
+    c.spot('x6', cairn, 11.0, 40.2, 0, { marker: [11.0, cairn.height + 0.6, 40.2] });
+    const top0 = cairn.top.position.y;
+    B.spotFx.x6 = async (tween) => { await tween(0.9, (k) => { cairn.top.position.y = top0 + Math.sin(k * PI) * 0.45; cairn.top.rotation.y = k * PI * 2; }); };
+    // 장식: 아이들 썰매 · 눈 덮인 평상
+    c.flavor('sled', P.buildKidSled(M), 10.6, 27.4, 0.4, { at: [10.6, 29.0], marker: [10.6, 1.0, 27.4] });
+    c.flavor('pyeongsang', H.buildPyeongsang(M), 39.2, 41.2, 0, { at: [39.2, 39.6], marker: [39.2, 1.2, 41.2], face: 0 });
+
     // 길
     c.path(23.9, 26.4, 26.1, 45.7);
     c.path(23.9, 10.4, 26.1, 15.7);
@@ -539,11 +608,6 @@ const LAYOUTS = {
       const d = H.buildSnowman(M, { scale: s, hat: i === 0, seed: i + 2 });
       c.flavor('snowmen', d, x, z, -0.3 + i * 0.6, { at: [x, z - 1.1], marker: [x, 2.0 * s, z] });
     });
-    const sot = H.buildSotdae(M);
-    c.flavor('sotdae', sot, 20.2, 38.6, 0, { marker: [20.2, 4.6, 38.6] });
-    const tree = H.buildPersimmonTree(M, 1.1);
-    c.flavor('persimmon', tree, 44.6, 35.4, 0, { at: [42.9, 35.4], marker: [44.6, 3.8, 35.4], face: Q, place: { cw: 0.8, cd: 0.8 } });
-    V.place(H.buildPyeongsang(M), 39.2, 41.2, 0);
     c.decor({
       bushes: 13, grass: 26, pines: 7,
       extra: () => c.scatter(6, 91, 1.0, (x, z, i) => V.place(H.buildSnowPile(M, i + 1, 1 + (i % 2) * 0.4), x, z, 0, { collide: false })),
@@ -587,11 +651,21 @@ const LAYOUTS = {
     V.place(P.buildGranary(M, '穀間'), 40.6, 5.0, 0, { fade: true });
     V.place(P.buildGranary(M, '穀間'), 46.4, 5.0, 0, { fade: true });
     V.place(P.buildGranary(M, '米倉'), 46.4, 13.6, -Q, { fade: true });
-    V.inter({ id: 'granary', x: 40.6, z: 8.2, pick: [], marker: [40.6, 2.6, 6.8], face: PI });
+    // 5) 곡간 문 (자물쇠 하나 더)
+    const glock = new THREE.Group();
+    H.mesh(new THREE.BoxGeometry(0.22, 0.26, 0.08), M.brass, glock, 0, 0, 0);
+    H.mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 12, PI), M.iron, glock, 0, 0.13, 0);
+    V.add(glock, 40.6, 6.78, 0, 1.45);
+    V.dyn.add(glock);
+    V.inter({ id: 'x2', x: 40.6, z: 8.2, pick: [glock], marker: [40.6, 2.6, 6.8], face: PI });
+    B.spotFx.x2 = async (tween, sfx) => { sfx?.('unlock'); await tween(0.7, (k) => { glock.position.y = 1.45 - k * 1.4; glock.rotation.z = k * 2; }); glock.visible = false; };
+    B.spotPose.x2 = (k) => { glock.visible = k < 1; };
     c.reserve(38, 7, 44, 9.5);
     // 마지막: 곡간 마당 자물쇠 석판
     c.finale(P.buildTrapdoorFinal(M), F.x, F.z, { stair: { glow: '255,170,80' } });
-    c.flavor('sacks', P.buildRiceSacks(M, 5, 1), 32.6, 16.4, 0, {});
+    // 7) 관(官) 쌀가마니 더미
+    const sacks = c.spot('x4', P.buildRiceSacks(M, 5, 1), 32.6, 16.4, 0, { marker: [32.6, 1.6, 16.4] });
+    c.wiggle('x4', sacks, { amp: 0.04 });
     V.place(P.buildRiceSacks(M, 4, 2), 43.4, 21.6, 0.3);
     // 방(榜) 게시판
     c.stele(P.buildNoticeBoard(M, story.scroll3d.stele), 29.4, 31.2);
@@ -616,7 +690,26 @@ const LAYOUTS = {
     B.spotPose.pavilion = (k) => { st.lockbox.lid.rotation.x = -k * 1.3; };
     const hay = new THREE.Group();
     H.mesh(H.blobGeometry(0.9, 88, { squash: 0.6, green: 0xc8a860, snow: 2, rough: 0.35 }), M.blob, hay, 0, 0.45, 0);
-    c.flavor('haystack', { group: hay, size: { w: 1.6, d: 1.6 } }, 6.2, 39.6, 0, {});
+    // 6) 짚더미
+    c.spot('x3', { group: hay, size: { w: 1.6, d: 1.6 } }, 6.2, 39.6, 0, { marker: [6.2, 1.6, 39.6] });
+    B.spotFx.x3 = async (tween) => { await tween(0.8, (k) => { const q = 1 + Math.sin(k * PI * 4) * 0.08 * (1 - k); hay.scale.set(q, 2 - q, q); }); hay.scale.set(1, 1, 1); };
+    // 4) 두레박 우물 (마구간 동쪽)
+    const well = H.buildWell(M);
+    c.spot('x1', well, 17.0, 35.4, 0, { marker: [17.0, 2.9, 35.4] });
+    c.bucketFx('x1', well);
+    // 8) 대나무 숲 (별당 앞)
+    const bam = P.buildBamboo(M, { n: 16, radius: 1.6, seed: 7 });
+    c.spot('x5', bam, 32.8, 41.0, 0, { marker: [32.8, 2.4, 42.2] });
+    B.spotFx.x5 = async (tween) => { await tween(0.9, (k) => { bam.mark.rotation.z = Math.sin(k * PI * 6) * 0.08 * (1 - k); bam.stalks.forEach((st, i) => { st.rotation.y = Math.sin(k * PI * 3 + i) * 0.05; }); }); };
+    // 장식: 빨랫줄 (포졸 옷) · 연못가 정자
+    const cl = H.buildClothesline(M, [0x2a3a6a, 0x8a2a2a, 0x2a3a6a, 0xd8cdb0]);
+    c.flavor('clothesline', cl, 16.0, 13.4, Q, { at: [17.3, 13.4], marker: [16.0, 2.3, 13.4], face: -Q });
+    c.anim.cloths.push(...cl.cloths);
+    const pav = H.buildPavilion(M, ['觀月亭']);
+    c.flavor('pavilion2', pav, 6.0, 27.4, 0, { at: [6.0, 30.1], marker: [6.0, 3.0, 29.2] });
+    c.reserve(2.6, 24.0, 9.4, 30.8); // 정자 둘레에는 장식 나무를 두지 않음
+    const pond = H.buildPond(M, 2.6, 2.0);
+    V.place(pond, 10.6, 24.6, 0);
 
     const jars = H.buildJangdokdae(M);
     c.flavor('jars', jars, 17.2, 6.4, 0, { marker: [17.2, 1.8, 6.4] });
@@ -671,7 +764,36 @@ const LAYOUTS = {
     // 징검다리
     const stones = P.buildSteppingStones(M, 4.4, 6);
     V.add(stones.group, 40, zAt(40));
-    V.inter({ id: 'stones', x: 40, z: zAt(40) + 2.9, pick: [stones.group], marker: [40, 0.7, zAt(40) + 1.4], face: PI });
+    V.dyn.add(stones.group);
+    V.inter({ id: 'x2', x: 40, z: zAt(40) + 2.9, pick: [stones.group], marker: [40, 0.7, zAt(40) + 1.4], face: PI });
+    c.reserve(38.6, zAt(40) + 1.6, 41.4, zAt(40) + 4);
+    const leafStone = stones.group.children[2];
+    B.spotFx.x2 = async (tween) => { const y0 = leafStone.position.y; await tween(0.7, (k) => { leafStone.position.y = y0 + Math.sin(k * PI) * 0.12; }); };
+    // 4) 개울가 빨래터 (북쪽 물가)
+    const laundry = P.buildLaundrySpot(M);
+    c.spot('x1', laundry, 8.0, 25.6, 0, { at: [8.0, 24.0], marker: [8.0, 1.0, 25.6], face: 0 });
+    const pd = laundry.paddle;
+    B.spotFx.x1 = async (tween, sfx) => { sfx?.('door'); await tween(0.9, (k) => { pd.rotation.z = Math.sin(k * PI * 4) * 0.6 * (1 - k); pd.position.y = 0.33 + Math.abs(Math.sin(k * PI * 4)) * 0.15 * (1 - k); }); };
+    // 6) 물레방아 (개울 북쪽 물가, 바퀴가 남쪽 개울 쪽 — 카메라에서 보이게)
+    const mill = P.buildWaterMill(M);
+    c.spot('x3', mill, 31.0, 18.7, -Q, { at: [29.0, 18.7], marker: [31.2, 2.6, 20.2], face: Q });
+    anim.pulses.push((t) => { mill.wheel.rotation.x = -t * 0.9; });
+    B.spotFx.x3 = async (tween) => { await tween(1.0, (k) => { mill.paper.material.emissiveIntensity = Math.sin(k * PI) * 0.9; }); };
+    B.spotPose.x3 = (k) => { mill.paper.material.emissiveIntensity = k * 0.2; };
+    c.reserve(28, 16.6, 33.6, 21.2);
+    // 11) 논두렁 허수아비 (나무다리 남서쪽 논)
+    V.add(P.buildRicePaddy(M, 3.6, 2.6).group, 19.6, 30.2);
+    c.reserve(17.6, 28.7, 21.6, 31.7);
+    const crow = P.buildScarecrow(M);
+    c.spot('x8', crow, 19.6, 30.0, 0, { at: [19.6, 32.4], marker: [19.6, 2.4, 30.0] });
+    B.spotFx.x8 = async (tween) => { await tween(0.9, (k) => { crow.hat.rotation.y = k * PI * 2; crow.hat.position.y = 1.95 + Math.sin(k * PI) * 0.35; }); };
+    // 10) 단풍 정자 (대감댁 남쪽)
+    const pav = H.buildPavilion(M, ['楓林亭']);
+    const ptag = c.pavilionTag(pav, '#e0a050', '詩');
+    c.spot('x7', pav, 4.6, 19.6, 0, { at: [4.6, 22.3], marker: [4.6, 3.0, 21.4] });
+    c.reserve(1.2, 16.2, 8.0, 23.0); // 정자 둘레에는 장식 나무를 두지 않음
+    c.wiggle('x7', ptag, { amp: 0.5, axis: 'x' });
+    V.place(P.buildMaple(M, 1.0, 77), 7.6, 18.0, 0, { fade: true, cw: 0.6, cd: 0.6 });
 
     // ---- 개울 북쪽: 대감댁 · 주막 · 언덕 아래 시비 ----
     c.house('daegam', { bays: 5, bayW: 2.4, depth: 5, sign: '大監宅', roofH: 2.4, wallH: 2.7 }, 10, 7.4, 0);
@@ -691,9 +813,14 @@ const LAYOUTS = {
     c.spot('snowman', pyeong, 39.5, 12.4, 0, { marker: [39.5, 1.2, 12.4] });
     B.spotFx.snowman = async (tween) => { await tween(0.7, (k) => { paper.position.y = 0.56 + Math.sin(k * PI) * 0.35; paper.rotation.y = k * PI * 2; }); };
     const flag = P.buildTavernFlag(M);
-    c.flavor('flag', flag, 34.0, 10.8, 0, { at: [34.0, 12.4], marker: [34.4, 3.6, 10.8] });
+    // 7) 주막 깃발
+    c.spot('x4', flag, 34.0, 10.8, 0, { at: [34.0, 12.4], marker: [34.4, 3.6, 10.8] });
     anim.cloths.push(flag.cloth);
-    c.flavor('jars', H.buildJangdokdae(M), 46.2, 11.6, 0, { at: [46.2, 13.2], marker: [46.2, 1.8, 11.6] });
+    // 9) 주막 장독대
+    const jars = H.buildJangdokdae(M);
+    c.spot('x6', jars, 46.2, 11.6, 0, { at: [46.2, 13.2], marker: [46.2, 1.8, 11.6] });
+    const jlid = jars.jars[3].lid, jy0 = jlid.position.y;
+    B.spotPose.x6 = (k) => { jlid.position.y = jy0 + k * 0.3; jlid.rotation.z = k * 0.5; jlid.position.x = k * 0.16; };
 
     // ---- 개울 남쪽: 서당 · 약방 · 별당 · 감나무 ----
     c.house('seodang', { bays: 3, bayW: 2.2, depth: 4.2, sign: '書堂' }, 7.4, 39.4, Q);
@@ -714,7 +841,9 @@ const LAYOUTS = {
       await tween(0.7, (k) => { lb.lid.rotation.x = -k * 1.3; });
     };
     B.spotPose.pavilion = (k) => { lb.lid.rotation.x = -k * 1.3; };
-    c.flavor('straw', P.buildStrawStack(M, 1), 3.4, 33.4, 0, { at: [3.4, 35.2] });
+    // 8) 볏가리
+    const straw = c.spot('x5', P.buildStrawStack(M, 1), 3.4, 33.4, 0, { at: [3.4, 35.2], marker: [3.4, 2.4, 33.4] });
+    c.wiggle('x5', straw, { amp: 0.05 });
     V.place(P.buildStrawStack(M, 0.85), 20.4, 36.2, 0);
 
     // 길
@@ -764,7 +893,11 @@ const LAYOUTS = {
         B.spotFx.well = async (tween) => { await tween(0.9, (k) => { tal.rotation.x = Math.sin(k * PI * 5) * 0.4 * (1 - k * 0.5); tal.position.y = ty0 - k * k * 1.3; }); tal.visible = false; };
         B.spotPose.well = (k) => { tal.visible = k < 1; };
       } else if (i === 7) {
-        V.inter({ id: 'pillar', x: F.x + dx * 7.7, z: F.z + dz * 7.7, pick: [pil.group], marker: [x, 2.6, z] });
+        // 6) 수련터 동쪽 돌기둥 (우레 뢰 부적)
+        V.inter({ id: 'x3', x: F.x + dx * 7.7, z: F.z + dz * 7.7, pick: [pil.group], marker: [x + dx * 0.3, 2.6, z + dz * 0.3] });
+        const tal = pil.tal, ty0 = tal.position.y;
+        B.spotFx.x3 = async (tween, sfx) => { sfx?.('zap'); await tween(0.9, (k) => { tal.rotation.x = Math.sin(k * PI * 5) * 0.4 * (1 - k * 0.5); tal.position.y = ty0 - k * k * 1.3; }); tal.visible = false; };
+        B.spotPose.x3 = (k) => { tal.visible = k < 1; };
       } else if (pil.tal) {
         anim.pulses.push(((t, ph) => (time) => { t.rotation.x = Math.sin(time * 3 + ph) * 0.12; })(pil.tal, i));
       }
@@ -791,12 +924,37 @@ const LAYOUTS = {
     B.spotPose.pavilion = (k) => { tj.lockbox.lid.rotation.x = -k * 1.3; };
 
     // 화로 (도술 불)
+    // 5) 도사의 화로 (꺼지지 않는 불)
     const br1 = P.buildBrazier(M);
-    c.flavor('brazier', br1, 16.4, 13.6, 0, { at: [16.4, 15.2], marker: [16.4, 1.8, 13.6] });
+    c.spot('x2', br1, 16.4, 13.6, 0, { at: [16.4, 15.2], marker: [16.4, 1.8, 13.6] });
+    B.spotFx.x2 = async (tween, sfx) => { sfx?.('zap'); await tween(0.9, (k) => { M.flame.emissiveIntensity = 3 + Math.sin(k * PI) * 7; br1.flames.forEach((f, i) => { f.position.y = 1.25 + Math.sin(k * PI) * (0.25 + i * 0.1); }); }); M.flame.emissiveIntensity = 3; };
     const br2 = P.buildBrazier(M);
     V.place(br2, 33.6, 11.4, 0, { dynamic: true });
     anim.flames.push(...br1.flames, ...br2.flames);
     c.flavor('jars', H.buildJangdokdae(M), 8.6, 8.4, 0, { marker: [8.6, 1.8, 8.4] });
+    // 4) 빗물 넘치는 우물 (수련터 동쪽)
+    const well = H.buildWell(M);
+    H.mesh(new THREE.CircleGeometry(0.63, 24).rotateX(-PI / 2), M.water, well.group, 0, 0.74, 0, { cast: false });
+    V.add(P.buildPuddle(201, 1.6).group, 38.0, 24.4);
+    c.spot('x1', well, 38.0, 24.0, 0, { marker: [38.0, 2.9, 24.0] });
+    c.bucketFx('x1', well);
+    // 7) 번개 비치는 연못 (서당 남쪽)
+    const pond = H.buildPond(M, 4.2, 3.0);
+    c.spot('x4', pond, 6.0, 31.0, 0, { at: [6.0, 33.4], marker: [6.0, 1.0, 31.0] });
+    const runeM = new THREE.MeshBasicMaterial({ map: P.runeTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+    const rune = H.mesh(new THREE.PlaneGeometry(2.2, 2.2).rotateX(-PI / 2), runeM, pond.group, 0, 0.07, 0, { cast: false });
+    anim.pulses.push((t) => { if (!rune.userData.solved) runeM.opacity = Math.max(0, Math.sin(t * 0.9)) ** 8 * 0.6; rune.rotation.y = t * 0.2; });
+    B.spotFx.x4 = async (tween, sfx) => { sfx?.('zap'); rune.userData.solved = true; await tween(1.0, (k) => { runeM.opacity = Math.sin(k * PI) * 0.9; }); runeM.opacity = 0; };
+    B.spotPose.x4 = (k) => { if (k >= 1) { rune.userData.solved = true; runeM.opacity = 0; } };
+    // 8) 도술 가마솥 (장독대 동쪽)
+    const pot = P.buildCauldron(M);
+    c.spot('x5', pot, 14.0, 7.6, 0, { marker: [14.0, 2.2, 7.6] });
+    anim.pulses.push(pot.anim);
+    anim.flames.push(pot.ember);
+    B.spotFx.x5 = async (tween, sfx) => { sfx?.('zap'); await tween(0.9, (k) => { pot.lid.position.y = 1.05 + Math.abs(Math.sin(k * PI * 5)) * 0.18 * (1 - k); pot.lid.rotation.z = Math.sin(k * PI * 5) * 0.1 * (1 - k); }); };
+    // 장식: 비 맞는 정자 (북동쪽)
+    c.flavor('pavilion2', H.buildPavilion(M, ['避雨亭']), 39.5, 5.2, 0, { at: [39.5, 7.9], marker: [39.5, 3.0, 7.0] });
+    c.reserve(36.1, 1.8, 42.9, 8.6); // 정자 둘레에는 장식 나무를 두지 않음
 
     // 길
     c.path(23.9, 28.6, 26.1, 45.7);
@@ -855,6 +1013,7 @@ const LAYOUTS = {
     V.add(orn, TREE.x + 0.1, TREE.z, 0, 2.2);
     V.dyn.add(orn);
     V.inter({ id: 'well', x: TREE.x + 2.7, z: TREE.z, pick: [orn], marker: [TREE.x + 1.2, 2.4, TREE.z], face: -Q });
+    B.ornament = orn;
     c.reserve(TREE.x + 1, TREE.z - 1.4, TREE.x + 4, TREE.z + 1.4);
     B.spotFx.well = async (tween) => { await tween(1.0, (k) => { plaque.rotation.y = k * PI * 4; plaque.rotation.z = Math.sin(k * PI * 3) * 0.3 * (1 - k); }); };
     c.reserve(TREE.x - 2, TREE.z - 2, TREE.x + 2, TREE.z + 2);
@@ -866,7 +1025,10 @@ const LAYOUTS = {
       g.group.rotation.y = x * 2;
       gifts.add(g.group);
     });
-    c.flavor('gifts', { group: gifts, size: { w: 1.4, d: 1.2 } }, 21.6, 19.6, 0, { at: [21.6, 21.2], marker: [21.6, 1.2, 19.6] });
+    // 5) 선물 꾸러미 (소나무 아래 서쪽)
+    c.spot('x2', { group: gifts, size: { w: 1.4, d: 1.2 } }, 21.6, 19.6, 0, { at: [21.6, 21.2], marker: [21.6, 1.2, 19.6] });
+    const topGift = gifts.children[1];
+    B.spotFx.x2 = async (tween) => { const y0 = topGift.position.y; await tween(0.8, (k) => { topGift.position.y = y0 + Math.sin(k * PI) * 0.5; topGift.rotation.y = 0.3 + k * PI * 2; }); };
     // 마지막: 별 석판
     c.finale(P.buildStarSlab(M), F.x, F.z, { stair: { glow: '255,210,140' } });
     const sl = B.final;
@@ -903,11 +1065,51 @@ const LAYOUTS = {
     }
     const across = [new THREE.Vector3(23.2, 1.95, 30), new THREE.Vector3(26.8, 1.95, 30)];
     V.add(P.buildLightString(M, across, { sag: 0.35 }));
+    // 7) 친구들 눈사람 (입구 동쪽) · 장식 눈사람 (입구 서쪽)
     [[31, 41.8, 0.8], [16.6, 42.6, 0.7]].forEach(([x, z, s], i) => {
       const d = H.buildSnowman(M, { scale: s, hat: i === 0, seed: i + 2 });
-      c.flavor('snowmen', d, x, z, -0.3 + i * 0.6, { at: [x, z - 1.1], marker: [x, 2.0 * s, z] });
+      if (i === 0) {
+        H.mesh(new THREE.PlaneGeometry(0.18, 0.24), new THREE.MeshStandardMaterial({ color: 0xf6f0e0, roughness: 0.9, side: THREE.DoubleSide }), d.group, 0.62 * s, 1.0 * s, 0.1, { cast: false });
+        c.spot('x4', d, x, z, -0.3, { at: [x, z - 1.1], marker: [x, 2.0 * s, z], face: 0 });
+        c.wiggle('x4', d, { amp: 0.06 });
+      } else c.flavor('snowmen', d, x, z, -0.3 + i * 0.6, { at: [x, z - 1.1], marker: [x, 2.0 * s, z] });
     });
-    V.inter({ id: 'lights', x: 19.6, z: 11.6, pick: [], marker: [19.6, 3.4, 9.6], face: PI });
+    // 6) 꼬마전구 처마 (대감댁 서쪽)
+    const lnote = new THREE.Group();
+    H.mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.3, 4), M.rope, lnote, 0, -0.15, 0);
+    H.mesh(new THREE.BoxGeometry(0.22, 0.28, 0.01), new THREE.MeshStandardMaterial({ color: 0xf6f0e0, roughness: 0.9, emissive: 0xffe0a0, emissiveIntensity: 0.2 }), lnote, 0, -0.45, 0);
+    V.add(lnote, 19.6, 9.5, 0, 2.55);
+    V.dyn.add(lnote);
+    V.inter({ id: 'x3', x: 19.6, z: 11.6, pick: [lnote], marker: [19.6, 3.4, 9.6], face: PI });
+    B.spotFx.x3 = async (tween) => { await tween(1.2, (k) => { M.fairy.forEach((m, i) => { m.emissiveIntensity = 1.4 + Math.abs(Math.sin(k * PI * 6 + i)) * 4; }); lnote.rotation.x = Math.sin(k * PI * 4) * 0.4 * (1 - k); }); };
+    // 4) 눈 덮인 우물 (리본 두른 두레박)
+    const well = H.buildWell(M);
+    H.mesh(new THREE.TorusGeometry(0.15, 0.025, 6, 16).rotateX(Q), new THREE.MeshStandardMaterial({ color: 0xc8302a, roughness: 0.5 }), well.bucket, 0, 0.0, 0);
+    c.spot('x1', well, 36.5, 23.0, 0, { marker: [36.5, 2.9, 23.0] });
+    c.bucketFx('x1', well);
+    // 8) 전구 두른 정자 (북동쪽)
+    const pav = H.buildPavilion(M, ['우리반亭']);
+    const ptag = c.pavilionTag(pav, '#f2d24a', '★');
+    c.spot('x5', pav, 40.0, 5.6, 0, { at: [40.0, 8.3], marker: [40.0, 3.0, 7.4] });
+    c.reserve(36.6, 2.2, 43.4, 9.0); // 정자 둘레에는 장식 나무를 두지 않음
+    c.wiggle('x5', ptag, { amp: 0.5, axis: 'x' });
+    const ep = [];
+    const E = 2.75;
+    for (const [ax, az, bx, bz] of [[-E, E, E, E], [E, E, E, -E], [E, -E, -E, -E], [-E, -E, -E, E]]) {
+      for (let i = 0; i < 4; i++) ep.push(new THREE.Vector3(40.0 + ax + (bx - ax) * i / 4, 3.3, 5.6 + az + (bz - az) * i / 4));
+    }
+    ep.push(ep[0].clone());
+    V.add(P.buildLightString(M, ep, { sag: 0.18, offset: 3 }));
+    // 9) 꽁꽁 언 연못 (서당 남쪽, 얼음에 새긴 글씨)
+    const pond = H.buildPond(M, 5.0, 3.4);
+    H.mesh(new THREE.PlaneGeometry(1.6, 0.5).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ map: textBoardTexture('문제', { w: 256, h: 80, bg: '#cfe6f2', fg: '#4a7a9a', border: null, size: 54, weight: 900 }), roughness: 0.2, transparent: true, opacity: 0.85 }), pond.group, 0, 0.06, 0, { cast: false });
+    c.spot('x6', pond, 14.0, 23.0, 0, { at: [14.0, 25.4], marker: [14.0, 1.0, 23.0] });
+    // 10) 빨간 편지함 (입구 길 동쪽)
+    const mail = P.buildMailbox(M);
+    c.spot('x7', mail, 34.5, 37.0, 0, { marker: [34.5, 2.1, 37.0] });
+    const ly = mail.letter.position.y;
+    B.spotFx.x7 = async (tween) => { await tween(0.8, (k) => { mail.flap.rotation.x = -Math.sin(k * PI) * 1.2; mail.letter.position.y = ly + k * 0.3; mail.letter.position.z = 0.26 + k * 0.2; }); mail.letter.visible = false; mail.flap.rotation.x = 0; };
+    B.spotPose.x7 = (k) => { mail.letter.visible = k < 1; };
     c.flavor('jars', H.buildJangdokdae(M), 42.6, 36.4, 0, { marker: [42.6, 1.8, 36.4] });
     c.decor({
       bushes: 12, grass: 22, pines: 6,

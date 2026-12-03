@@ -3,10 +3,10 @@
 // 이야기별 문구는 stories.js, 교과 문제는 교사가 편집 모드에서 입력합니다.
 // =========================================================
 
-export const PUZZLE_COUNT = 7; // 교과 문제 퍼즐 수 (+ 마지막 석단 퍼즐 = 8)
-
-import { getSpots, getTheme } from './themes.js';
-export { getSpots, getTheme };
+// 교과 문제 수는 이야기(테마)마다 다름 (설화 13 · 홍길동 12 · 김삿갓 15 · 전우치 12 · 선생님 14) + 마지막 석단 퍼즐
+import { getSpots, getTheme, puzzleCount, MIN_PUZZLES, MAX_PUZZLES } from './themes.js';
+import { HANJA_NUM, koCount } from './stories.js';
+export { getSpots, getTheme, puzzleCount, MIN_PUZZLES, MAX_PUZZLES, HANJA_NUM, koCount };
 
 // 퍼즐 장소 (순서 고정) — 이름은 이야기(테마)마다 다름. SPOTS 는 기본(설화) 이름
 export const SPOTS = getSpots('seolhwa');
@@ -29,7 +29,6 @@ export const DIRS = {
   W: { hanja: '西', ko: '서', arrow: '←', phrase: '해가 지는 쪽' },
 };
 export const DIR_KEYS = ['N', 'E', 'S', 'W'];
-export const HANJA_NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 
 export function fragmentText(story, order, dir) {
   return `${story.fragment} 〔${HANJA_NUM[order - 1]}〕 — ${DIRS[dir].phrase}으로 한 걸음`;
@@ -58,7 +57,8 @@ export function getFlavor(themeId) {
 export const HINT_PENALTY_MS = 60_000;
 export function buildGoals(cfg, themeId) {
   const theme = getTheme(themeId);
-  const spots = getSpots(themeId);
+  const n = cfg.puzzles.length;
+  const spots = getSpots(themeId, n);
   const goals = [{
     id: 'intro', title: '마을 입구의 장승에게 전설 듣기',
     done: (s) => s.clues.includes('intro'),
@@ -72,11 +72,11 @@ export function buildGoals(cfg, themeId) {
     goals.push({ id: `p${i}`, title: `${i + 1}. ${sp.name} 문제 풀기`, done: (s) => s.solved.includes(i), hints });
   });
   goals.push({
-    id: 'final', title: `8. ${theme.final.name} — 일곱 걸음 밟기`,
+    id: 'final', title: `${n + 1}. ${theme.final.name} — ${koCount(n)} 걸음 밟기`,
     done: (s) => !!s.flags.stairs_open,
     hints: [
-      { text: `${theme.final.where}에 있어요. 근처 ${theme.stele.title}도 읽어 보세요. 일곱 조각은 📒 수첩에 모두 기록돼 있어요.` },
-      { text: '조각의 〔一〕〔二〕〔三〕… 은 순서예요. 一=1, 二=2, 三=3, 四=4, 五=5, 六=6, 七=7' },
+      { text: `${theme.final.where}에 있어요. 근처 ${theme.stele.title}도 읽어 보세요. ${koCount(n)} 조각은 📒 수첩에 모두 기록돼 있어요.` },
+      { text: `조각의 〔一〕〔二〕〔三〕… 은 순서예요. ${HANJA_NUM.slice(0, n).map((h, i) => `${h}=${i + 1}`).join(', ')}` },
       { text: '해가 뜨는 쪽=동(東), 해가 지는 쪽=서(西), 나침반 빨간 바늘이 가리키는 반대쪽=남(南), 북극성이 빛나는 쪽=북(北)' },
     ],
   });
@@ -88,7 +88,7 @@ export function buildGoals(cfg, themeId) {
   return goals;
 }
 
-// ---- 체험판 (코드 DEMO) 문제 ----
+// ---- 체험판 (코드 DEMO) 문제 — 설화 이야기 13문제 ----
 export const DEMO_CONFIG = {
   code: 'DEMO',
   title: '체험판 · 한옥마을 설화록',
@@ -97,6 +97,12 @@ export const DEMO_CONFIG = {
     { q: '3 × 4 + 5 의 값은?', type: 'number', answer: '17', hint: '곱셈을 먼저 계산해요. 3 × 4 = 12' },
     { q: '사각형의 네 각의 크기를 모두 더하면 360° 이다.', type: 'ox', answer: 'O', hint: '직사각형을 생각해 보세요. 90° 가 4개!' },
     { q: '아침에 해가 뜨는 방향, 저녁에 해가 지는 방향, 북극성이 보이는 방향을 차례로 입력하세요.', type: 'direction', answer: 'EWN', hint: '해는 동쪽에서 떠서 서쪽으로 집니다.' },
+    { q: '물이 꽁꽁 얼면 무엇이 될까요?', type: 'text', answer: '얼음', hint: '겨울 연못 위에 생겨요.' },
+    { q: '정자처럼 기둥과 지붕만 있고 벽이 없는 건물의 바닥이 정사각형이고 한 변이 4m 입니다. 바닥의 넓이는 몇 m² 일까요?', type: 'number', answer: '16', hint: '정사각형의 넓이 = 한 변 × 한 변' },
+    { q: '솟대 꼭대기에 앉아 있는 것은 무엇을 닮았을까요?', type: 'choice', options: ['물고기', '새', '호랑이', '용'], answer: 1, hint: '하늘을 나는 동물이에요.' },
+    { q: '감나무에 감이 24개 열렸습니다. 까치밥으로 3개를 남기고 나머지를 3명이 똑같이 나누면 한 사람이 몇 개를 가질까요?', type: 'number', answer: '7', hint: '24 - 3 = 21' },
+    { q: '젖은 빨래가 추운 날 밖에서 꽁꽁 어는 것은 물이 얼음으로 변하는 현상이다.', type: 'ox', answer: 'O', hint: '물은 0℃ 아래에서 얼어요.' },
+    { q: '돌탑에 돌을 1층에 1개, 2층에 2개, 3층에 3개, 4층에 4개 쌓았습니다. 돌은 모두 몇 개일까요?', type: 'number', answer: '10', hint: '1 + 2 + 3 + 4' },
     { q: '훈민정음을 만들어 반포한 조선의 임금은 누구일까요?', type: 'text', answer: '세종대왕, 세종', hint: '만 원짜리 지폐에 그려진 임금이에요.' },
     { q: '북쪽을 보고 서 있다가 시계 방향으로 90°씩 세 번 돌았습니다. 처음 방향과 돌 때마다 바라본 방향을 차례로 입력하세요. (모두 4개)', type: 'direction', answer: 'NESW', hint: '시계 방향: 북 → 동 → 남 → 서' },
     { q: '1기압에서 물이 끓는 온도는?', type: 'choice', options: ['0℃', '50℃', '100℃', '200℃'], answer: 2, hint: '얼음이 녹는 온도는 0℃ 예요.' },
