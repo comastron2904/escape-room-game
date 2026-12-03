@@ -649,7 +649,7 @@ function showStart() {
           const be = await backendFor(sv.code);
           const r = await be.resume(sv.session);
           const cfg = await be.config(sv.code);
-          resolve({ be, cfg, st: mergeResume(sv, r), roll });
+          resolve({ be, cfg, st: mergeResume(sv, r, cfg.puzzles.length), roll });
         } else {
           const code = codeIn.value.trim().toUpperCase();
           const nickname = nameIn.value.trim().slice(0, 12);
@@ -677,7 +677,8 @@ function showStart() {
   });
 }
 
-function mergeResume(sv, r) {
+function mergeResume(sv, r, count = 7) {
+  const lampAt = count - 3; // 대감댁 병풍 = 집 안 두 번째 문제
   const st = { ...freshState(), ...sv };
   st.solved = r.solved || [];
   st.fragments = {};
@@ -692,9 +693,9 @@ function mergeResume(sv, r) {
   if (r.result) st.result = r.result;
   // 열쇠·등잔 보상은 푼 문제에 맞춰 복원
   if (st.solved.includes(0) && !st.flags.daegam_unlocked && !st.items.includes('key')) st.items.push('key');
-  if (st.solved.includes(4) && !st.items.includes('lamp')) st.items.push('lamp');
+  if (st.solved.includes(lampAt) && !st.items.includes('lamp')) st.items.push('lamp');
   if (st.solved.includes(0)) st.flags.got_key = true;
-  if (st.solved.includes(4)) st.flags.got_lamp = true;
+  if (st.solved.includes(lampAt)) st.flags.got_lamp = true;
   return st;
 }
 
